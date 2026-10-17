@@ -63,6 +63,7 @@ fn backup_export_then_replace_import_round_trips() {
             text_range_end: 5,
             selected_text: "hello".to_string(),
             field: None,
+            tags: Some("bhakti, philosophy".to_string()),
         },
     )
     .unwrap();
@@ -115,6 +116,7 @@ fn backup_export_then_replace_import_round_trips() {
     assert_eq!(notes[0].verse_id.as_deref(), Some("BG-2-20"));
     let highlights = user_store::get_all_highlights(&dest_conn).unwrap();
     assert_eq!(highlights.len(), 1);
+    assert_eq!(highlights[0].tags.as_deref(), Some("bhakti, philosophy"));
     let bookmarks = user_store::get_bookmarks(&dest_conn).unwrap();
     assert_eq!(bookmarks.len(), 1);
     let folders = user_store::get_book_folders(&dest_conn).unwrap();

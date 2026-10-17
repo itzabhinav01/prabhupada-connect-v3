@@ -7,7 +7,7 @@ import { useNavigationStore } from '../../stores/useNavigationStore'
 import { useReaderStore } from '../../stores/useReaderStore'
 import { deriveNavigationTarget } from '../../utils/recordKey'
 import { splitPurportParagraphs } from './textUtils'
-import { classifyPurportParagraph } from './purportFormatting'
+import { classifyPurportParagraph, cleanDevanagari, formatQuotedVerse } from './purportFormatting'
 import { renderWithCitations } from './CitationLink'
 import type { VerseRecord } from '../../types/scripture'
 
@@ -280,7 +280,7 @@ export function ParallelScripturePanel({
                     className="font-devanagari leading-loose text-center text-amber-100/90 whitespace-pre-line mb-3"
                     style={{ fontSize: 'var(--font-size-devanagari, 1.25rem)' }}
                   >
-                    {record.devanagari}
+                    {cleanDevanagari(record.devanagari)}
                   </div>
                 )}
 
@@ -291,7 +291,7 @@ export function ParallelScripturePanel({
                     className="font-scripture italic leading-relaxed text-center text-neutral-300 whitespace-pre-line mb-4"
                     style={{ fontSize: 'var(--font-size-translit, 1.05rem)' }}
                   >
-                    {record.transliteration}
+                    {formatQuotedVerse(record.transliteration)}
                   </div>
                 )}
 

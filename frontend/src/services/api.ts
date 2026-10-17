@@ -252,6 +252,18 @@ export async function saveHighlight(highlight: NewHighlight): Promise<Highlight>
   }
 }
 
+export async function updateHighlight(
+  id: number,
+  color?: string | null,
+  tags?: string | null
+): Promise<Highlight> {
+  try {
+    return await invoke<Highlight>('update_highlight', { id, color: color ?? null, tags: tags ?? null })
+  } catch (e) {
+    throw new ApiError('updateHighlight', e)
+  }
+}
+
 export async function deleteHighlight(id: number): Promise<void> {
   try {
     await invoke('delete_highlight', { id })

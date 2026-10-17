@@ -8,7 +8,7 @@ import { HighlightPopover } from '../study/HighlightPopover'
 import { renderParagraphWithSpeaker, renderSegmentWithHighlights, renderSynonymsSegment } from '../study/HighlightedText'
 import { buildHighlightSegments, getSynonymsFlat, getSynonymsFlatForText, parseSongPayload } from '../study/highlightable'
 import { SelectionToolbar } from '../study/SelectionToolbar'
-import { classifyPurportParagraph, formatQuotedVerse } from './purportFormatting'
+import { classifyPurportParagraph, cleanDevanagari, formatQuotedVerse } from './purportFormatting'
 import { VerseNotesPanel } from './VerseNotesPanel'
 import { useNavigationStore } from '../../stores/useNavigationStore'
 import { useReaderStore } from '../../stores/useReaderStore'
@@ -41,6 +41,7 @@ export function VerseView({
   const highlightsByVerse = useStudyStore((s) => s.highlightsByVerse)
   const loadHighlightsForVerse = useStudyStore((s) => s.loadHighlightsForVerse)
   const addHighlight = useStudyStore((s) => s.addHighlight)
+  const updateHighlight = useStudyStore((s) => s.updateHighlight)
   const removeHighlight = useStudyStore((s) => s.removeHighlight)
   const toggleBookmark = useStudyStore((s) => s.toggleBookmark)
   const bookmarked = useStudyStore((s) => (record?.recordKey ? s.bookmarkedVerseIds?.has(record.recordKey) ?? false : false))
@@ -158,7 +159,7 @@ export function VerseView({
           style={{ color: 'var(--text-primary)', fontSize: 'var(--font-size-sanskrit)' }}
           lang="sa"
         >
-          {record.devanagari.trim()}
+          {cleanDevanagari(record.devanagari)}
         </p>
       )}
 
@@ -359,9 +360,9 @@ export function VerseView({
                       }
                       if (classification.kind === 'verse') {
                         return (
-                          <p key={s.key} data-segment-key={s.key} className="purport-verse">
+                          <div key={s.key} data-segment-key={s.key} className="purport-verse">
                             {rendered}
-                          </p>
+                          </div>
                         )
                       }
                       if (classification.kind === 'subheading') {
@@ -413,9 +414,12 @@ export function VerseView({
           }}
           onChangeColor={(color) => {
             const h = activePopover.highlight
-            void removeHighlight(h.id, record.recordKey).then(() =>
-              addHighlight(record.recordKey, color, h.textRangeStart, h.textRangeEnd, h.selectedText, h.field),
-            )
+            void updateHighlight(h.id, record.recordKey, color, h.tags)
+            setActivePopover(null)
+          }}
+          onUpdateTags={(tags) => {
+            const h = activePopover.highlight
+            void updateHighlight(h.id, record.recordKey, h.color, tags)
             setActivePopover(null)
           }}
         />

@@ -9,11 +9,11 @@ A fast, clutter-free, 100% offline desktop library and study application for the
 You do **not** need any programming or technical knowledge to install and use Prabhupāda Connect on your Windows computer. Everything (all 55+ books, letters, and Vaiṣṇava songs) is already packed inside a single setup file!
 
 ### Step 1: Download the Installer (1-Click Direct Download)
-👉 **[Click Here to Download `Prabhupada.Connect_0.2.0_x64-setup.exe` Directly (Windows 10 / 11)](https://github.com/itzabhinav01/prabhupada-connect-v3/releases/download/v0.2.0/Prabhupada.Connect_0.2.0_x64-setup.exe)**
+👉 **[Click Here to Download `Prabhupada.Connect_0.2.2_x64-setup.exe` Directly (Windows 10 / 11)](https://github.com/itzabhinav01/prabhupada-connect-v3/releases/download/v0.2.2/Prabhupada.Connect_0.2.2_x64-setup.exe)**
 *(Or view the [GitHub Releases Page](https://github.com/itzabhinav01/prabhupada-connect-v3/releases/latest)).*
 
 ### Step 2: Run the Setup File
-1. Open your **Downloads** folder and double-click **`Prabhupada Connect_0.2.0_x64-setup.exe`**.
+1. Open your **Downloads** folder and double-click **`Prabhupada Connect_0.2.2_x64-setup.exe`** (or download the portable **`prabhupadaconnectv3.exe`**).
 2. **Note if Windows shows a blue "Windows protected your PC" popup**:
    - This appears simply because the app is a free community release.
    - Click **"More info"** and then click **"Run anyway"**.
@@ -56,6 +56,8 @@ Look at the search box at the top of the **left sidebar** (`Filter books or @bg 
   - **Synonyms** (word-for-word meanings)
   - **Translation** (toggle off to read/chant Vaiṣṇava songs and ślokas without English meanings taking up space!)
   - **Purport**
+- **Canonical 4-Line Verse Formatting Matching Vedabase.io**: Systematic healing of quoted and canonical verses across all 55+ books. Resolves legacy Folio RTF line splits (e.g., `dadāti` / `sva-padāntikam`), stray single-character line wraps (`ḥ`, `ṁ`), and attached scripture citations so all verses render in balanced, traditional 4-line śloka meters.
+- **Cleaned Title Prefixes & Glued Vocabulary**: Removed redundant Folio section prefixes (e.g., `Preface Originally I wrote...` → `Originally I wrote...`) across 19 front-matter records and resolved word collisions (`Introductionoṁ` → `oṁ`, `syllableoṁ`, `wordkṛṣṇa`, etc.).
 - **Dialogue Speaker Highlighting**: In conversation books (*Life Comes From Life*, *Dialectic Spiritualism*, *Perfect Questions Perfect Answers*, conversations), speakers (*Śrīla Prabhupāda:*, *Dr. Singh:*, *Bob:*) are highlighted in warm gold (dark theme) and rich brown (light theme) with carefully balanced brightness and opacity to eliminate eye strain during night reading.
 - **Cleaned Scripture Hierarchy**: Sūtra titles and chapter headers across *Nārada-bhakti-sūtra*, *The Science of Self-Realization*, and *The Quest for Enlightenment* are cleanly structured as elegant headings, with duplicate book titles removed.
 - **8 Color Themes (`⚙ Settings`)**: Pick from 8 soothing themes (*Sacred Gold Dark*, *Pure Black OLED*, *Parchment Light*, *Sepia Manuscript*, *Sandalwood*, *Vrindavan Forest*, *Midnight Nectar*, or your own *Custom Palette*).
@@ -70,6 +72,7 @@ Look at the search box at the top of the **left sidebar** (`Filter books or @bg 
 
 ### 6. Highlighting Text, Taking Notes & Bookmarking Verses
 - **Highlight in 8 Colors**: Use your mouse to select any sentence in a verse or purport — a small popup bar will appear. Click any of the **8 color circles** to highlight that text!
+- **Tag & Comment Hover Tooltip**: Hovering over any highlight immediately shows its tags and realization notes in a clean horizontal tooltip badge without vertical word wrapping.
 - **Write Personal Realization Notes**: Select text and click **`+ Note`** in the popup bar, or click the **`✎ Note`** button in the top reader bar to write notes on the current verse.
   - *Tip*: Type `[[BG 18.66]]` or `@bg 18.66` inside a note to create an interactive link that previews the translation on hover and opens the verse on click! Use `#tags` to categorize realizations.
   - *Obsidian & Markdown Export*: Export your entire realization library to an Obsidian vault (`.zip`) or a single Markdown file in the Notes tab.
@@ -203,7 +206,7 @@ npm run build
 cd ../src-tauri
 cargo build --release --features tauri/custom-protocol
 ```
-To package the single-file Windows Setup Installer (`src-tauri/target/release/bundle/nsis/Prabhupada Connect_0.2.0_x64-setup.exe`), run:
+To package the single-file Windows Setup Installer (`src-tauri/target/release/bundle/nsis/Prabhupada Connect_0.2.2_x64-setup.exe`), run:
 ```bash
 scripts\tauri_build_release.bat
 ```

@@ -347,7 +347,7 @@ export function VerseNotesPanel({
 
               {/* Card Body with rich scripture hyperlinks, @ references, and hashtags */}
               <div className="text-sm text-neutral-200">
-                <NoteContentRenderer content={note.contentText} />
+                <NoteContentRenderer content={note.contentText} contentJson={note.contentJson} />
               </div>
             </article>
           ))}

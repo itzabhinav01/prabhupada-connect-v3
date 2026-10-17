@@ -335,8 +335,22 @@ export function AppLayout() {
       {!zenMode && <Sidebar collapsed={collapsed} onToggleCollapsed={() => setCollapsed((c) => !c)} />}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {!zenMode && <TabBar />}
-        {!zenMode && activeTab.type === 'reader' && <Header />}
-        <TabContentRouter tab={activeTab} />
+        {!zenMode && activeTab?.type === 'reader' && <Header />}
+        <div className="flex-1 min-h-0 relative">
+          {tabs.map((tab) => {
+            const isActive = tab.id === activeTabId
+            return (
+              <div
+                key={tab.id}
+                className={`absolute inset-0 flex flex-col min-w-0 min-h-0 ${
+                  isActive ? 'visible pointer-events-auto z-10' : 'invisible pointer-events-none z-0'
+                }`}
+              >
+                <TabContentRouter tab={tab} />
+              </div>
+            )
+          })}
+        </div>
       </div>
 
       {zenMode && <ZenExitButton onExit={() => setZenMode(false)} />}

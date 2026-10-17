@@ -23,7 +23,14 @@ interface StudyState {
     textRangeEnd: number,
     selectedText: string,
     field?: string | null,
+    tags?: string | null,
   ) => Promise<void>
+  updateHighlight: (
+    id: number,
+    verseId: string,
+    color?: string | null,
+    tags?: string | null,
+  ) => Promise<Highlight>
   removeHighlight: (id: number, verseId: string) => Promise<void>
   loadAllHighlights: () => Promise<void>
 
@@ -96,10 +103,23 @@ export const useStudyStore = create<StudyState>((set, get) => ({
     return highlights
   },
 
-  addHighlight: async (verseId, color, textRangeStart, textRangeEnd, selectedText, field = null) => {
-    await api.saveHighlight({ verseId, color, textRangeStart, textRangeEnd, selectedText, field })
+  addHighlight: async (verseId, color, textRangeStart, textRangeEnd, selectedText, field = null, tags = null) => {
+    await api.saveHighlight({ verseId, color, textRangeStart, textRangeEnd, selectedText, field, tags })
     await get().loadHighlightsForVerse(verseId)
     scheduleBackgroundSync()
+  },
+
+  updateHighlight: async (id, verseId, color = null, tags = null) => {
+    const updated = await api.updateHighlight(id, color, tags)
+    set((s) => ({
+      highlightsByVerse: {
+        ...s.highlightsByVerse,
+        [verseId]: (s.highlightsByVerse[verseId] ?? []).map((h) => (h.id === id ? updated : h)),
+      },
+      allHighlights: s.allHighlights.map((h) => (h.id === id ? updated : h)),
+    }))
+    scheduleBackgroundSync()
+    return updated
   },
 
   removeHighlight: async (id: number, verseId: string) => {

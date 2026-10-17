@@ -61,11 +61,13 @@ function BookmarkMenu({
   currentTag,
   onMoveTo,
   onDelete,
+  onNewTag,
 }: {
   collections: string[]
   currentTag: string | null
   onMoveTo: (tag: string | null) => void
   onDelete: () => void
+  onNewTag: () => void
 }) {
   const [open, setOpen] = useState(false)
   const [submenu, setSubmenu] = useState(false)
@@ -105,7 +107,7 @@ function BookmarkMenu({
               <ChevronRight size={12} />
             </button>
             {submenu && (
-              <div className="absolute top-0 right-full mr-1 w-44 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl py-1 max-h-64 overflow-y-auto scrollbar-thin">
+              <div className="absolute top-0 right-full mr-1 w-48 bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl py-1 max-h-64 overflow-y-auto scrollbar-thin">
                 <button
                   type="button"
                   onClick={() => {
@@ -126,9 +128,20 @@ function BookmarkMenu({
                     }}
                     className={`w-full text-left px-3 py-1.5 text-sm hover:bg-neutral-800 truncate ${currentTag === c ? 'text-amber-400' : 'text-neutral-300'}`}
                   >
-                    {c}
+                    🏷️ {c}
                   </button>
                 ))}
+                <div className="border-t border-neutral-800 my-1" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false)
+                    onNewTag()
+                  }}
+                  className="w-full text-left px-3 py-1.5 text-xs text-amber-400 hover:bg-neutral-800 font-medium"
+                >
+                  + New Tag / Collection…
+                </button>
               </div>
             )}
           </div>
@@ -173,7 +186,7 @@ export function BookmarksTab() {
   const [query, setQuery] = useState('')
   const [collection, setCollection] = useState<string>('all')
   const [previews, setPreviews] = useState<Record<string, string>>({})
-  type DialogState = { mode: 'new' } | { mode: 'rename'; current: string } | null
+  type DialogState = { mode: 'new' } | { mode: 'new_for_bookmark'; verseId: string } | { mode: 'rename'; current: string } | null
   const [dialog, setDialog] = useState<DialogState>(null)
 
   useEffect(() => {
@@ -220,7 +233,7 @@ export function BookmarksTab() {
         if (collection === UNCATEGORIZED) return !b.tag
         return b.tag === collection
       })
-      .filter((b) => !q || b.bookTitle.toLowerCase().includes(q) || b.verseRef.toLowerCase().includes(q))
+      .filter((b) => !q || b.bookTitle.toLowerCase().includes(q) || b.verseRef.toLowerCase().includes(q) || (b.tag && b.tag.toLowerCase().includes(q)))
   }, [bookmarks, query, collection])
 
   const handleNewCollection = () => {
@@ -233,10 +246,20 @@ export function BookmarksTab() {
   }
 
   const handleDialogConfirm = (name: string) => {
+    const trimmed = name.trim()
+    if (!trimmed) {
+      setDialog(null)
+      return
+    }
     if (dialog?.mode === 'new') {
-      void addCollection(name).then(() => setCollection(name))
-    } else if (dialog?.mode === 'rename' && name !== dialog.current) {
-      void renameBookmarkCollection(dialog.current, name).then(() => setCollection(name))
+      void addCollection(trimmed).then(() => setCollection(trimmed))
+    } else if (dialog?.mode === 'new_for_bookmark') {
+      const vid = dialog.verseId
+      void addCollection(trimmed).then(() => {
+        void moveBookmarkToCollection(vid, trimmed)
+      })
+    } else if (dialog?.mode === 'rename' && trimmed !== dialog.current) {
+      void renameBookmarkCollection(dialog.current, trimmed).then(() => setCollection(trimmed))
     }
     setDialog(null)
   }
@@ -338,8 +361,13 @@ export function BookmarksTab() {
               className="flex-1 text-left px-3 py-2.5 min-w-0"
             >
               <div className="text-sm text-neutral-200 truncate">{b.bookTitle}</div>
-              <div className="flex items-center gap-2 mt-0.5">
+              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                 <span className="text-xs font-semibold text-amber-500/80">{b.verseRef}</span>
+                {b.tag && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20 flex items-center gap-1 font-medium">
+                    🏷️ {b.tag}
+                  </span>
+                )}
                 <span className="text-[11px] text-neutral-600">{new Date(b.createdAt).toLocaleDateString()}</span>
               </div>
               {previews[b.verseId] && (
@@ -351,6 +379,7 @@ export function BookmarksTab() {
               currentTag={b.tag}
               onMoveTo={(tag) => void moveBookmarkToCollection(b.verseId, tag)}
               onDelete={() => void removeBookmarkById(b.verseId)}
+              onNewTag={() => setDialog({ mode: 'new_for_bookmark', verseId: b.verseId })}
             />
             <button
               type="button"
@@ -365,7 +394,13 @@ export function BookmarksTab() {
       </div>
       {dialog && (
         <InlinePromptDialog
-          title={dialog.mode === 'new' ? 'New collection name:' : 'Rename collection to:'}
+          title={
+            dialog.mode === 'rename'
+              ? 'Rename collection to:'
+              : dialog.mode === 'new_for_bookmark'
+              ? 'Tag this bookmark as:'
+              : 'New collection name:'
+          }
           defaultValue={dialog.mode === 'rename' ? dialog.current : ''}
           onConfirm={handleDialogConfirm}
           onCancel={() => setDialog(null)}

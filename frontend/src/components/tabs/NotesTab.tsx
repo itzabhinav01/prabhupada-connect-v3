@@ -269,7 +269,7 @@ export function NotesTab() {
                 </button>
               </div>
               <div className="text-[15px] leading-relaxed text-neutral-200 mt-4">
-                <NoteContentRenderer content={selected.contentText} />
+                <NoteContentRenderer content={selected.contentText} contentJson={selected.contentJson} />
               </div>
             </div>
           )}

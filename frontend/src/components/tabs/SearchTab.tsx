@@ -644,7 +644,16 @@ export function SearchTab({ tabId }: { tabId: string }) {
           result?.highlights.map((h: HighlightHit) => (
             <ResultCard
               key={h.verseId + h.createdAt}
-              badge={<SourceBadge label="Highlight" tone="bg-fuchsia-500/20 text-fuchsia-300" />}
+              badge={
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <SourceBadge label="Highlight" tone="bg-fuchsia-500/20 text-fuchsia-300" />
+                  {h.tags && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                      🏷️ {h.tags}
+                    </span>
+                  )}
+                </div>
+              }
               reference={h.verseId}
               body={h.selectedText}
               onOpen={() => handleOpenByVerseId(h.verseId)}

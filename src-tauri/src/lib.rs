@@ -30,7 +30,7 @@ use commands::study::{
     get_all_highlights_for_sync, get_all_notes, get_all_notes_for_sync, get_backlinks_for_verse, get_bookmarks, get_highlights_for_verse,
     get_history, get_notes_for_verse, get_bookmarks_for_sync, insert_history_if_absent, move_bookmark_to_collection,
     record_history, remove_bookmark, rename_bookmark_collection, save_highlight, set_bookmark_remote_collection_id,
-    set_bookmark_remote_id, set_highlight_remote_id, set_note_remote_id, update_note, upsert_synced_highlight,
+    set_bookmark_remote_id, set_highlight_remote_id, set_note_remote_id, update_highlight, update_note, upsert_synced_highlight,
     upsert_synced_note,
 };
 use state::AppState;
@@ -58,6 +58,7 @@ fn app_health_check(state: tauri::State<AppState>) -> Result<String, String> {
             text_range_end: 1,
             selected_text: "diagnostic".to_string(),
             field: None,
+            tags: None,
         },
     )
     .map_err(|e| e.to_string())?;
@@ -119,6 +120,7 @@ pub fn run() {
             unified_search,
             get_vocabulary_terms,
             save_highlight,
+            update_highlight,
             delete_highlight,
             get_highlights_for_verse,
             get_all_highlights,

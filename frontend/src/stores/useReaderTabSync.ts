@@ -27,7 +27,7 @@ export function useReaderTabSync() {
   const loadBooks = useNavigationStore((s) => s.loadBooks)
   const selectBook = useNavigationStore((s) => s.selectBook)
   const selectChapter = useNavigationStore((s) => s.selectChapter)
-  const jumpToVerse = useNavigationStore((s) => s.jumpToVerse)
+  const setActiveVerse = useNavigationStore((s) => s.setActiveVerse)
 
   const activeTab = tabs.find((t) => t.id === activeTabId)
   const lastRestoredTabId = useRef<string | null>(null)
@@ -64,10 +64,10 @@ export function useReaderTabSync() {
       }
 
       if (payload.verseId) {
-        jumpToVerse(payload.verseId)
+        setActiveVerse(payload.verseId)
       }
     })()
-  }, [activeTab, books, loadBooks, selectBook, selectChapter, jumpToVerse])
+  }, [activeTab, books, loadBooks, selectBook, selectChapter, setActiveVerse])
 
   // While a reader tab is active, keep its payload in sync with the live
   // nav store so switching away and back restores this exact position.

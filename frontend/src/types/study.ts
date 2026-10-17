@@ -23,6 +23,8 @@ export interface Highlight {
   /** Set when soft-deleted locally; only present on rows from
    * `getAllHighlightsForSync`. */
   deletedAt: string | null
+  /** Optional comma-separated or space-separated tags for categorization (e.g. "bhakti, philosophy") */
+  tags?: string | null
 }
 
 export interface NewHighlight {
@@ -32,6 +34,7 @@ export interface NewHighlight {
   textRangeEnd: number
   selectedText: string
   field?: string | null
+  tags?: string | null
 }
 
 export interface Note {
@@ -154,6 +157,7 @@ export interface HighlightHit {
   selectedText: string
   color: string
   createdAt: string
+  tags?: string | null
 }
 
 export interface UnifiedSearchResponse {

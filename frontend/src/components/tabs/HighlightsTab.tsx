@@ -27,6 +27,7 @@ export function HighlightsTab() {
   const [query, setQuery] = useState('')
   const [bookFilter, setBookFilter] = useState<string>('all')
   const [colorFilter, setColorFilter] = useState<string>('all')
+  const [tagFilter, setTagFilter] = useState<string>('all')
 
   useEffect(() => {
     void loadAllHighlights()
@@ -52,17 +53,39 @@ export function HighlightsTab() {
     return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]))
   }, [withBook])
 
+  const tagOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const h of allHighlights) {
+      if (h.tags) {
+        h.tags
+          .split(/[,;]+/)
+          .map((t) => t.trim())
+          .filter(Boolean)
+          .forEach((t) => set.add(t))
+      }
+    }
+    return [...set].sort((a, b) => a.localeCompare(b))
+  }, [allHighlights])
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     return withBook
       .filter(({ bookKey }) => bookFilter === 'all' || bookKey === bookFilter)
       .filter(({ highlight }) => colorFilter === 'all' || highlight.color === colorFilter)
+      .filter(({ highlight }) => {
+        if (tagFilter === 'all') return true
+        if (!highlight.tags) return false
+        return highlight.tags.toLowerCase().includes(tagFilter.toLowerCase())
+      })
       .filter(
         ({ highlight, bookTitle }) =>
-          !q || highlight.selectedText.toLowerCase().includes(q) || bookTitle.toLowerCase().includes(q),
+          !q ||
+          highlight.selectedText.toLowerCase().includes(q) ||
+          bookTitle.toLowerCase().includes(q) ||
+          (highlight.tags && highlight.tags.toLowerCase().includes(q)),
       )
       .sort((a, b) => b.highlight.createdAt.localeCompare(a.highlight.createdAt))
-  }, [withBook, query, bookFilter, colorFilter])
+  }, [withBook, query, bookFilter, colorFilter, tagFilter])
 
   const handleOpen = (verseId: string, highlightId: number) => {
     const target = deriveNavigationTarget(verseId)
@@ -112,10 +135,24 @@ export function HighlightsTab() {
               </option>
             ))}
           </select>
+          {tagOptions.length > 0 && (
+            <select
+              value={tagFilter}
+              onChange={(e) => setTagFilter(e.target.value)}
+              className="bg-neutral-900 border border-neutral-800 rounded-md px-2 py-2 text-sm text-amber-300/90 focus:outline-none focus:border-amber-500/50"
+            >
+              <option value="all">🏷️ All Tags</option>
+              {tagOptions.map((tag) => (
+                <option key={tag} value={tag}>
+                  🏷️ {tag}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {filtered.length === 0 && (
-          <p className="text-sm text-neutral-600 px-1 py-4">No highlights {query || bookFilter !== 'all' || colorFilter !== 'all' ? 'match your filters' : 'yet'}.</p>
+          <p className="text-sm text-neutral-600 px-1 py-4">No highlights {query || bookFilter !== 'all' || colorFilter !== 'all' || tagFilter !== 'all' ? 'match your filters' : 'yet'}.</p>
         )}
 
         <div className="flex flex-col gap-2">
@@ -135,13 +172,25 @@ export function HighlightsTab() {
                     )}
                   </div>
                   <p className="text-sm text-neutral-300 italic mt-1 line-clamp-2">&ldquo;{highlight.selectedText}&rdquo;</p>
-                  <div className="flex items-center gap-2 mt-1">
+                  <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                     <span
                       className="text-[10px] px-1.5 py-0.5 rounded-full"
                       style={{ backgroundColor: `${swatch}33`, color: swatch }}
                     >
                       {colorLabel}
                     </span>
+                    {highlight.tags && (
+                      <span
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setTagFilter(highlight.tags!)
+                        }}
+                        className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 flex items-center gap-1 font-medium cursor-pointer"
+                        title="Filter by this tag"
+                      >
+                        🏷️ {highlight.tags}
+                      </span>
+                    )}
                     <span className="text-[11px] text-neutral-600">{new Date(highlight.createdAt).toLocaleDateString()}</span>
                   </div>
                 </button>

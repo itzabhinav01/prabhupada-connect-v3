@@ -143,6 +143,7 @@ fn deleting_a_highlight_soft_deletes_it_and_keeps_its_remote_id() {
             text_range_end: 5,
             selected_text: "hello".to_string(),
             field: None,
+            tags: None,
         },
     )
     .unwrap();

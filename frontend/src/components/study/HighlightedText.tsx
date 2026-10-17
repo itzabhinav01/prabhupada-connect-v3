@@ -26,10 +26,20 @@ export function renderSegmentWithHighlights(
           key={`h-${h.id}`}
           data-highlight-id={h.id}
           onClick={(e) => onHighlightClick(h, e.currentTarget)}
-          className="rounded-sm cursor-pointer"
+          className="relative group/hl rounded-sm cursor-pointer"
           style={{ backgroundColor: h.color, color: '#1a1a1a' }}
+          title={h.tags ? `Tag: ${h.tags}` : undefined}
         >
           {renderWithCitations(segment.text.slice(h.localStart, h.localEnd))}
+          {h.tags && (
+            <span
+              className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/hl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg shadow-xl border border-neutral-700 bg-neutral-900 text-amber-300 text-xs font-medium z-50 text-left not-italic font-sans normal-case leading-snug"
+              style={{ width: 'max-content', maxWidth: '340px' }}
+            >
+              <span className="shrink-0 text-xs">🏷️</span>
+              <span className="whitespace-normal break-words">{h.tags}</span>
+            </span>
+          )}
         </mark>,
       )
       cursor = h.localEnd
@@ -95,10 +105,20 @@ function renderWithStyleRegions(
           key={`${start}-${end}`}
           data-highlight-id={activeHighlight.id}
           onClick={(e) => onHighlightClick(activeHighlight, e.currentTarget)}
-          className="rounded-sm cursor-pointer"
+          className="relative group/hl rounded-sm cursor-pointer"
           style={{ backgroundColor: activeHighlight.color, color: '#1a1a1a' }}
+          title={activeHighlight.tags ? `Tag: ${activeHighlight.tags}` : undefined}
         >
           {content}
+          {activeHighlight.tags && (
+            <span
+              className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/hl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg shadow-xl border border-neutral-700 bg-neutral-900 text-amber-300 text-xs font-medium z-50 text-left not-italic font-sans normal-case leading-snug"
+              style={{ width: 'max-content', maxWidth: '340px' }}
+            >
+              <span className="shrink-0 text-xs">🏷️</span>
+              <span className="whitespace-normal break-words">{activeHighlight.tags}</span>
+            </span>
+          )}
         </mark>
       ) : (
         <span key={`${start}-${end}`}>{content}</span>

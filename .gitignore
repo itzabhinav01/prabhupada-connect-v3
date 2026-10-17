@@ -29,3 +29,6 @@ Thumbs.db
 /prabhupada_corpus.db-wal
 database/*.db-shm
 database/*.db-wal
+database/*.backup_*
+*.backup_*
+scratch/

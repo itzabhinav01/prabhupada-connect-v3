@@ -2,6 +2,10 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
 import Highlight from '@tiptap/extension-highlight'
+import { Table } from '@tiptap/extension-table'
+import TableRow from '@tiptap/extension-table-row'
+import TableCell from '@tiptap/extension-table-cell'
+import TableHeader from '@tiptap/extension-table-header'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AtSign, Bold, Code, Italic, List, ListOrdered, Quote, Underline as UnderlineIcon, X } from 'lucide-react'
@@ -87,6 +91,12 @@ export function NotesDrawer({ target, onClose }: { target: NotesDrawerTarget; on
       StarterKit,
       Underline,
       Highlight.configure({ multicolor: true }),
+      Table.configure({
+        resizable: true,
+      }),
+      TableRow,
+      TableHeader,
+      TableCell,
     ],
     content: '',
     onUpdate: ({ editor }) => {

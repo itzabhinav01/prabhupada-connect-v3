@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS highlights (
     text_range_end INTEGER NOT NULL,
     selected_text TEXT NOT NULL,
     field TEXT,
+    tags TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
@@ -139,6 +140,9 @@ pub fn open_and_migrate(path: &Path) -> rusqlite::Result<Connection> {
     if !column_exists(&conn, "highlights", "deleted_at")? {
         conn.execute_batch("ALTER TABLE highlights ADD COLUMN deleted_at TEXT")?;
     }
+    if !column_exists(&conn, "highlights", "tags")? {
+        conn.execute_batch("ALTER TABLE highlights ADD COLUMN tags TEXT")?;
+    }
     // v3 has no local collections table (a bookmark's `tag` string doubles
     // as its collection's name), so there's nowhere to persist the stable
     // Supabase id of the collection a bookmark belongs to — every push used
@@ -236,6 +240,7 @@ pub struct Highlight {
     /// `get_all_highlights_for_sync` (`get_all_highlights`/
     /// `get_highlights_for_verse` never return one).
     pub deleted_at: Option<String>,
+    pub tags: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -248,6 +253,8 @@ pub struct NewHighlight {
     pub selected_text: String,
     #[serde(default)]
     pub field: Option<String>,
+    #[serde(default)]
+    pub tags: Option<String>,
 }
 
 fn row_to_highlight(row: &rusqlite::Row) -> rusqlite::Result<Highlight> {
@@ -263,18 +270,40 @@ fn row_to_highlight(row: &rusqlite::Row) -> rusqlite::Result<Highlight> {
         updated_at: row.get(8)?,
         remote_id: row.get(9)?,
         deleted_at: row.get(10)?,
+        tags: row.get(11)?,
     })
 }
 
-const HIGHLIGHT_COLUMNS: &str = "id, verse_id, color, text_range_start, text_range_end, selected_text, field, created_at, updated_at, remote_id, deleted_at";
+const HIGHLIGHT_COLUMNS: &str = "id, verse_id, color, text_range_start, text_range_end, selected_text, field, created_at, updated_at, remote_id, deleted_at, tags";
 
 pub fn save_highlight(conn: &Connection, h: NewHighlight) -> rusqlite::Result<Highlight> {
     conn.execute(
-        "INSERT INTO highlights (verse_id, color, text_range_start, text_range_end, selected_text, field) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        params![h.verse_id, h.color, h.text_range_start, h.text_range_end, h.selected_text, h.field],
+        "INSERT INTO highlights (verse_id, color, text_range_start, text_range_end, selected_text, field, tags) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![h.verse_id, h.color, h.text_range_start, h.text_range_end, h.selected_text, h.field, h.tags],
     )?;
     let id = conn.last_insert_rowid();
+    conn.query_row(
+        &format!("SELECT {HIGHLIGHT_COLUMNS} FROM highlights WHERE id = ?1"),
+        [id],
+        row_to_highlight,
+    )
+}
+
+pub fn update_highlight(
+    conn: &Connection,
+    id: i64,
+    color: Option<String>,
+    tags: Option<String>,
+) -> rusqlite::Result<Highlight> {
+    conn.execute(
+        "UPDATE highlights SET \
+         color = COALESCE(?1, color), \
+         tags = ?2, \
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') \
+         WHERE id = ?3",
+        params![color, tags, id],
+    )?;
     conn.query_row(
         &format!("SELECT {HIGHLIGHT_COLUMNS} FROM highlights WHERE id = ?1"),
         [id],
@@ -1167,15 +1196,19 @@ pub struct HighlightHit {
     pub selected_text: String,
     pub color: String,
     pub created_at: String,
+    pub tags: Option<String>,
 }
 
 pub fn search_highlights(conn: &Connection, query: &str, limit: i64) -> rusqlite::Result<(i64, Vec<HighlightHit>)> {
     let needle = format!("%{query}%");
-    let total: i64 =
-        conn.query_row("SELECT COUNT(*) FROM highlights WHERE selected_text LIKE ?1", [&needle], |r| r.get(0))?;
+    let total: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM highlights WHERE deleted_at IS NULL AND (selected_text LIKE ?1 OR tags LIKE ?1)",
+        [&needle],
+        |r| r.get(0),
+    )?;
     let mut stmt = conn.prepare(
-        "SELECT verse_id, selected_text, color, created_at FROM highlights \
-         WHERE selected_text LIKE ?1 ORDER BY created_at DESC LIMIT ?2",
+        "SELECT verse_id, selected_text, color, created_at, tags FROM highlights \
+         WHERE deleted_at IS NULL AND (selected_text LIKE ?1 OR tags LIKE ?1) ORDER BY created_at DESC LIMIT ?2",
     )?;
     let rows = stmt.query_map(params![needle, limit], |row| {
         Ok(HighlightHit {
@@ -1183,6 +1216,7 @@ pub fn search_highlights(conn: &Connection, query: &str, limit: i64) -> rusqlite
             selected_text: row.get(1)?,
             color: row.get(2)?,
             created_at: row.get(3)?,
+            tags: row.get(4)?,
         })
     })?;
     Ok((total, rows.collect::<rusqlite::Result<Vec<_>>>()?))
@@ -1382,9 +1416,9 @@ pub fn import_all(conn: &mut Connection, data: &BackupData, mode: ImportMode) ->
 
     for h in &data.highlights {
         tx.execute(
-            "INSERT INTO highlights (verse_id, color, text_range_start, text_range_end, selected_text, field, created_at, updated_at, remote_id, deleted_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            params![h.verse_id, h.color, h.text_range_start, h.text_range_end, h.selected_text, h.field, h.created_at, h.updated_at, h.remote_id, h.deleted_at],
+            "INSERT INTO highlights (verse_id, color, text_range_start, text_range_end, selected_text, field, created_at, updated_at, remote_id, deleted_at, tags) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![h.verse_id, h.color, h.text_range_start, h.text_range_end, h.selected_text, h.field, h.created_at, h.updated_at, h.remote_id, h.deleted_at, h.tags],
         )?;
     }
     // `verse_id` is no longer unique (or even present) — notes have no

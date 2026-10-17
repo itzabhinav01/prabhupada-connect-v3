@@ -5,6 +5,8 @@ import { READING_WIDTH_PX, useReaderStore } from '../../stores/useReaderStore'
 import type { VerseRecord } from '../../types/scripture'
 import { VerseView } from './VerseView'
 
+const chapterScrollMemory = new Map<string, number>()
+
 export function ContinuousReader({ records }: { records: VerseRecord[] }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLElement>>(new Map())
@@ -13,13 +15,20 @@ export function ContinuousReader({ records }: { records: VerseRecord[] }) {
   const setActiveVerse = useNavigationStore((s) => s.setActiveVerse)
   const jumpToken = useNavigationStore((s) => s.jumpToken)
   const selectedChapterKey = useNavigationStore((s) => s.selectedChapter?.chapterKey ?? null)
+  const selectedBookKey = useNavigationStore((s) => s.selectedBook?.bookKey ?? '')
+  const scrollKey = `${selectedBookKey}:${selectedChapterKey ?? 'default'}`
 
   const restoredForChapterRef = useRef<string | null>(null)
   const restoredJumpTokenRef = useRef<number>(-1)
   const suppressScrollSyncRef = useRef(false)
 
-  // Scroll restoration: smoothly scroll to activeVerseId when chapter changes,
-  // jumpToken changes, or on initial mount.
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (suppressScrollSyncRef.current) return
+    chapterScrollMemory.set(scrollKey, e.currentTarget.scrollTop)
+  }
+
+  // Scroll restoration: smoothly scroll to activeVerseId when jumpToken changes,
+  // or restore exact pixel position when returning to a chapter.
   useEffect(() => {
     if (records.length === 0) return
     const chapterChanged = restoredForChapterRef.current !== selectedChapterKey
@@ -29,19 +38,47 @@ export function ContinuousReader({ records }: { records: VerseRecord[] }) {
     restoredForChapterRef.current = selectedChapterKey
     restoredJumpTokenRef.current = jumpToken
 
-    const targetKey = activeVerseId ?? records[0]?.recordKey
-    if (!targetKey) return
+    const container = containerRef.current
+    if (!container) return
 
-    const targetEl = itemRefs.current.get(targetKey)
-    if (targetEl && containerRef.current) {
+    // Explicit jump requested (e.g. clicked verse in TOC, search hit, or citation link):
+    if (jumped && activeVerseId) {
+      const targetEl = itemRefs.current.get(activeVerseId)
+      if (targetEl) {
+        suppressScrollSyncRef.current = true
+        targetEl.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' })
+        const timer = window.setTimeout(() => {
+          suppressScrollSyncRef.current = false
+        }, 150)
+        return () => window.clearTimeout(timer)
+      }
+    }
+
+    // Returning to a chapter already scrolled in: restore exact pixel position
+    if (chapterScrollMemory.has(scrollKey)) {
+      const savedTop = chapterScrollMemory.get(scrollKey)!
       suppressScrollSyncRef.current = true
-      targetEl.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' })
+      container.scrollTop = savedTop
       const timer = window.setTimeout(() => {
         suppressScrollSyncRef.current = false
       }, 150)
       return () => window.clearTimeout(timer)
     }
-  }, [selectedChapterKey, jumpToken, records, activeVerseId])
+
+    // Initial load: scroll to active verse or top of chapter
+    const targetKey = activeVerseId ?? records[0]?.recordKey
+    if (targetKey) {
+      const targetEl = itemRefs.current.get(targetKey)
+      if (targetEl) {
+        suppressScrollSyncRef.current = true
+        targetEl.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' })
+        const timer = window.setTimeout(() => {
+          suppressScrollSyncRef.current = false
+        }, 150)
+        return () => window.clearTimeout(timer)
+      }
+    }
+  }, [selectedChapterKey, jumpToken, records, activeVerseId, scrollKey])
 
   // Track active verse via IntersectionObserver as user scrolls
   useEffect(() => {
@@ -79,6 +116,7 @@ export function ContinuousReader({ records }: { records: VerseRecord[] }) {
   return (
     <div
       ref={containerRef}
+      onScroll={handleScroll}
       data-reader-canvas
       className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden scrollbar-thin"
     >

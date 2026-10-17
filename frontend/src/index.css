@@ -226,6 +226,11 @@
   color: var(--text-primary);
 }
 
+.purport-verse button {
+  font-style: normal;
+  display: inline-flex;
+}
+
 /* Dialogue turns ("Reporter: ...", "Śrīla Prabhupāda.", "Dr. Singh."). */
 .speaker-name {
   font-weight: 700;
@@ -397,3 +402,27 @@ body {
   pointer-events: none;
   height: 0;
 }
+
+/* Note preview table rendering (matches editor styling across all themes) */
+.note-preview-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.note-preview-table th {
+  border: 1px solid var(--t-800);
+  background-color: var(--t-900);
+  color: var(--t-accent-400);
+  padding: 6px 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.note-preview-table td {
+  border: 1px solid var(--t-800);
+  padding: 6px 12px;
+  vertical-align: top;
+  color: var(--text-primary);
+}
+.note-preview-table tr:hover td {
+  background-color: color-mix(in srgb, var(--t-accent-500) 4%, transparent);
+}
+

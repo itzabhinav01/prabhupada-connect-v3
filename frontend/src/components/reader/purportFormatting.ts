@@ -8,15 +8,39 @@ const IAST_DIACRITICS = /[āīūṛṝḷḹēōñṅṇṃṁḥśṣṭḍ]/gi
 const ENGLISH_PROSE_WORDS =
   /\b(the|and|that|this|with|from|which|because|however|therefore|when|where|what|there|their|they|have|has|had|will|would|should|could|about|into|only|also|very|much|every|other|some|such|must|cannot)\b/i
 
+/** Cleans stray OCR / Folio audio artifacts or unescaped backslashes from Devanagari text. */
+export function cleanDevanagari(raw: string): string {
+  if (!raw) return ''
+  return raw
+    .replace(/\\?\*?[ब|औ|स].*?(?:औदिओ|सम्प्ले|audio|sample).*$/gim, '')
+    .replace(/\\न्तरेन्/g, '\nन्तरेन्')
+    .replace(/\?\\नहम्/g, '?\nअहम्')
+    .replace(/\\+\s*$/gm, '')
+    .trim()
+}
+
 /** True when a paragraph is a quoted Sanskrit/Bengali śloka in Roman transliteration. */
 export function isQuotedVerse(text: string): boolean {
   const trimmed = text.trim()
-  if (trimmed.length === 0 || trimmed.length > 550) return false
+  if (trimmed.length === 0 || trimmed.length > 700) return false
   if (ENGLISH_PROSE_WORDS.test(trimmed)) return false
   const alphaChars = trimmed.match(/[A-Za-zāīūṛṝḷḹēōñṅṇṃṁḥśṣṭḍ]/g) ?? []
   if (alphaChars.length < 12) return false
   const diacriticChars = trimmed.match(IAST_DIACRITICS) ?? []
-  return diacriticChars.length / alphaChars.length > 0.11
+  const ratio = diacriticChars.length / alphaChars.length
+
+  // High confidence diacritic ratio (lowered from 0.11 to 0.05 to catch verses like imaṁ vivasvate at 0.09)
+  if (ratio >= 0.05) return true
+
+  // Also match verses containing typical Sanskrit/Bengali meter indicators or speaker declarations
+  if (
+    diacriticChars.length >= 2 &&
+    /\b(?:uvāca|uvācuḥ|iti|tathā|sadā|eva|caiva|bhavet|syāt|bhavān|viduḥ|mama|te|vai|api|kahe|bale|prabhu)\b/i.test(trimmed)
+  ) {
+    return true
+  }
+
+  return false
 }
 
 /** Counts Sanskrit/Bengali vowel nuclei (syllables) in a transliterated word. */
@@ -64,10 +88,50 @@ function splitWordsBySyllables(words: string[], numLines: number): string[] {
   return lines
 }
 
+export const SPEAKER_START_RE =
+  /^(?:[\s]*)([A-Za-z\p{L}\-'\s]+?\b(?:uvāca|uvācuḥ|ūcuḥ|kahe|kahena|bale|bolilā)|brahmovāca|devy uvāca)\s*[\r\n]+([\s\S]+)$/u
+
+export const SPEAKER_INLINE_RE =
+  /^([A-Za-z\p{L}\-'\s]{2,35}?\b(?:uvāca|uvācuḥ|ūcuḥ|kahe|kahena|bale|bolilā)|brahmovāca|devy uvāca)\s+([a-z\p{L}\-].{12,})$/u
+
+export const SPEAKER_LINE_RE =
+  /^([A-Za-z\p{L}\-'\s]+?\b(?:uvāca|uvācuḥ|ūcuḥ|kahe|kahena|bale|bolilā)|brahmovāca|devy uvāca)\s*$/u
+
 /** Heals OCR/Folio word wraps inside a quoted Sanskrit verse and formats it
- * into 4 balanced śloka lines (pādas) matching traditional śloka meter. */
+ * into traditional śloka lines (pādas) matching vedabase.io. */
 export function formatQuotedVerse(raw: string): string {
-  const healed = raw
+  if (!raw) return ''
+
+  // Clean glued section titles at start e.g. "Introductionoṁ", "Prefaceoṁ", etc.
+  const cleanRaw = raw
+    .replace(/^Introduction\s*(oṁ|om|\b)/i, '$1')
+    .replace(/^Preface\s*(oṁ|om|\b)/i, '$1')
+    .replace(/^Foreword\s*(oṁ|om|\b)/i, '$1')
+    .replace(/\\?\*?[ब|औ|स].*?(?:औदिओ|सम्प्ले|audio|sample).*$/gim, '')
+    .replace(/\\+\s*$/gm, '')
+    .trim()
+
+  // 1. Separate speaker declaration (e.g. "dhṛtarāṣṭra uvāca", "arjuna uvāca")
+  // so it is NEVER merged into the meter of the verse!
+  const speakerMatch = cleanRaw.match(SPEAKER_START_RE)
+  if (speakerMatch) {
+    const speaker = speakerMatch[1].trim()
+    const rest = speakerMatch[2].trim()
+    return `${speaker}\n${formatQuotedVerse(rest)}`
+  }
+
+  const inlineSpeakerMatch = cleanRaw.match(SPEAKER_INLINE_RE)
+  if (inlineSpeakerMatch) {
+    const speaker = inlineSpeakerMatch[1].trim()
+    const rest = inlineSpeakerMatch[2].trim()
+    return `${speaker}\n${formatQuotedVerse(rest)}`
+  }
+
+  if (SPEAKER_LINE_RE.test(cleanRaw)) {
+    return cleanRaw
+  }
+
+  const healed = cleanRaw
     // Heal hyphenated line wraps like "bhakty-\nupahṛtam" -> "bhakty-upahṛtam"
     .replace(/-\s*\r?\n\s*/g, '-')
     // Heal stray single-char diacritic wraps like "yogina\nḥ" -> "yoginaḥ"
@@ -82,50 +146,90 @@ export function formatQuotedVerse(raw: string): string {
     .replace(/\bbhūta-mah\s+eśvaram\b/gi, 'bhūta-maheśvaram')
     .trim()
 
-  const rawLines = healed
+  let rawLines = healed
     .split(/\r?\n/)
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
 
   if (rawLines.length === 0) return ''
 
-  const words = healed.split(/\s+/).filter(Boolean)
-  const totalSyllables = words.reduce((acc, w) => acc + countSyllablesInWord(w), 0)
-
-  // Check if existing lines are ragged (e.g. one line with only 1-2 words while total words >= 6)
-  const lineWordCounts = rawLines.map((l) => l.split(/\s+/).length)
-  const hasRaggedLine = lineWordCounts.some((cnt) => cnt <= 2) && words.length >= 6
-
-  // 4 balanced lines when uneven or 1-2 lines with >= 20 syllables
-  if ((rawLines.length < 3 || hasRaggedLine) && words.length >= 6 && totalSyllables >= 20) {
-    return splitWordsBySyllables(words, 4).join('\n')
+  // Milestone 3.4: Extract trailing citation (e.g. [Bs. 5.54], (SB 7.5.23))
+  let trailingCitation: string | null = null
+  if (
+    rawLines.length > 1 &&
+    /^(?:\[|\()(?:Bg|SB|Cc|Bs|ŚU|Gītā|Brs|NoI|Iso|\d).*?(?:\]|\))$/i.test(rawLines[rawLines.length - 1])
+  ) {
+    trailingCitation = rawLines.pop()!
   }
 
-  // 2 half-verses (each containing 2 pādas): split each half-verse into 2 lines -> 4 lines
-  if (rawLines.length === 2) {
-    const w0 = rawLines[0].split(/\s+/)
-    const w1 = rawLines[1].split(/\s+/)
-    const s0 = w0.reduce((acc, w) => acc + countSyllablesInWord(w), 0)
-    const s1 = w1.reduce((acc, w) => acc + countSyllablesInWord(w), 0)
-    if (s0 >= 13 && s1 >= 13 && w0.length >= 3 && w1.length >= 3) {
-      return [...splitWordsBySyllables(w0, 2), ...splitWordsBySyllables(w1, 2)].join('\n')
+  // Milestone 3.4: If rawLines has > 4 lines (e.g. 5 lines due to an accidental line-break like "dadāti\n sva-padāntikam"),
+  // merge adjacent fragment lines where both are under standard 7-8 syllable pāda length, or one is an orphaned tail.
+  if (rawLines.length > 4) {
+    const merged: string[] = []
+    let i = 0
+    while (i < rawLines.length) {
+      const cur = rawLines[i]
+      if (i + 1 < rawLines.length) {
+        const nxt = rawLines[i + 1]
+        const s1 = cur.split(/\s+/).reduce((acc, w) => acc + countSyllablesInWord(w), 0)
+        const s2 = nxt.split(/\s+/).reduce((acc, w) => acc + countSyllablesInWord(w), 0)
+        if (s1 < 7 && s2 < 7 && s1 + s2 >= 6 && s1 + s2 <= 14) {
+          merged.push(`${cur} ${nxt}`)
+          i += 2
+          continue
+        } else if ((s2 <= 3 || nxt.split(/\s+/).length === 1) && s1 < 8 && s1 + s2 <= 12) {
+          merged.push(`${cur} ${nxt}`)
+          i += 2
+          continue
+        } else if ((s1 <= 3 || cur.split(/\s+/).length === 1) && s2 < 8 && s1 + s2 <= 12) {
+          merged.push(`${cur} ${nxt}`)
+          i += 2
+          continue
+        }
+      }
+      merged.push(cur)
+      i++
     }
-    return rawLines.join('\n')
+    rawLines = merged
   }
 
-  // Already 3 or 4+ verse lines without ragged imbalance
-  if (rawLines.length >= 3 && !hasRaggedLine) {
-    return rawLines.join('\n')
-  }
+  const result = (() => {
+    // If already 4 or more lines (standard 4-line śloka), DO NOT scramble or re-slice!
+    if (rawLines.length >= 4) {
+      return rawLines.join('\n')
+    }
 
-  // Single flat line: split into 4 pādas (or 2 lines for a short half-śloka)
-  if (words.length >= 6 && totalSyllables >= 24) {
-    return splitWordsBySyllables(words, 4).join('\n')
-  }
-  if (words.length >= 4 && totalSyllables >= 12) {
-    return splitWordsBySyllables(words, 2).join('\n')
-  }
-  return rawLines.join('\n')
+    // If exactly 3 lines (e.g. 3 pādas), keep them
+    if (rawLines.length === 3) {
+      return rawLines.join('\n')
+    }
+
+    // 2 half-verses (each containing 2 pādas): split each half-verse into 2 lines -> 4 lines
+    if (rawLines.length === 2) {
+      const w0 = rawLines[0].split(/\s+/)
+      const w1 = rawLines[1].split(/\s+/)
+      const s0 = w0.reduce((acc, w) => acc + countSyllablesInWord(w), 0)
+      const s1 = w1.reduce((acc, w) => acc + countSyllablesInWord(w), 0)
+      if (s0 >= 13 && s1 >= 13 && w0.length >= 3 && w1.length >= 3) {
+        return [...splitWordsBySyllables(w0, 2), ...splitWordsBySyllables(w1, 2)].join('\n')
+      }
+      return rawLines.join('\n')
+    }
+
+    // Single flat line: split into 4 pādas (or 2 lines for a short half-śloka)
+    const words = healed.split(/\s+/).filter(Boolean)
+    const totalSyllables = words.reduce((acc, w) => acc + countSyllablesInWord(w), 0)
+    if (words.length >= 6 && totalSyllables >= 20) {
+      return splitWordsBySyllables(words, 4).join('\n')
+    }
+    if (words.length >= 4 && totalSyllables >= 12) {
+      return splitWordsBySyllables(words, 2).join('\n')
+    }
+
+    return rawLines.join('\n')
+  })()
+
+  return trailingCitation ? `${result}\n${trailingCitation}` : result
 }
 
 // Explicit code headings like "JSD 5.3: Making Friends with the Mind", "RTW 2.1: ...", "2.1 Everyone Can See God"

@@ -168,6 +168,7 @@ fn unified_search_finds_notes_bookmarks_and_highlights() {
             text_range_end: 10,
             selected_text: "the soul never dies".to_string(),
             field: None,
+            tags: None,
         },
     )
     .unwrap();

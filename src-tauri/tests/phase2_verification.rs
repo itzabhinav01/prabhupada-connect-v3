@@ -189,6 +189,7 @@ fn user_data_db_initializes_and_round_trips() {
             text_range_end: 5,
             selected_text: "dharma".to_string(),
             field: None,
+            tags: None,
         },
     )
     .expect("save_highlight should succeed");

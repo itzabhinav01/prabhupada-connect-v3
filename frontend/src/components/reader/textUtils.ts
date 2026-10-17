@@ -1,4 +1,4 @@
-import { formatQuotedVerse, isQuotedVerse } from './purportFormatting'
+import { formatQuotedVerse, isQuotedVerse, SPEAKER_LINE_RE } from './purportFormatting'
 
 export function normalizeProseWhitespace(text: string): string {
   return text.replace(/[ \t]*\r?\n[ \t]*/g, ' ').replace(/\s{2,}/g, ' ').trim()
@@ -14,6 +14,22 @@ function bareHeadingTitle(text: string): string {
     .toLowerCase()
 }
 
+export function isVerseCitation(text: string): boolean {
+  const t = text.trim()
+  return (
+    /^\[\s*(?:[A-Za-zĀĪŪŚṢṚḶāīūśṣṛḷ]+\.?\s*)+\d+(?:\.\d+)*(?:[–\-]\d+)*\s*\]$/.test(t) ||
+    /^\(\s*(?:[A-Za-zĀĪŪŚṢṚḶāīūśṣṛḷ]+\.?\s*)+\d+(?:\.\d+)*(?:[–\-]\d+)*\s*\)$/.test(t)
+  )
+}
+
+export function getVersePadas(text: string): string[] {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  if (lines.length > 0 && SPEAKER_LINE_RE.test(lines[0])) {
+    return lines.slice(1)
+  }
+  return lines
+}
+
 export function splitPurportParagraphs(text: string, recordTitle?: string | null): string[] {
   const rawBlocks = text
     .split(/\r?\n\s*\r?\n/)
@@ -22,20 +38,37 @@ export function splitPurportParagraphs(text: string, recordTitle?: string | null
 
   const formatted: string[] = []
   for (const block of rawBlocks) {
-    if (isQuotedVerse(block)) {
-      const verseText = formatQuotedVerse(block)
-      // If the previous block was a 2-line half-verse and this block is also a 2-line half-verse,
-      // merge them into a single 4-line śloka block!
+    // 1. If this block is a standalone verse citation (e.g. [Bg. 4.1], [Bg. 4.2]):
+    if (isVerseCitation(block)) {
       const prev = formatted[formatted.length - 1]
-      if (
-        prev &&
-        isQuotedVerse(prev) &&
-        prev.split('\n').length === 2 &&
-        verseText.split('\n').length === 2
-      ) {
-        formatted[formatted.length - 1] = `${prev}\n${verseText}`
+      if (prev && isQuotedVerse(prev)) {
+        // Attach citation to previous verse so it renders centered right below it!
+        formatted[formatted.length - 1] = `${prev}\n${block}`
         continue
       }
+    }
+
+    if (isQuotedVerse(block)) {
+      const verseText = formatQuotedVerse(block)
+      const prev = formatted[formatted.length - 1]
+
+      // If the previous block was a quoted verse:
+      // a) previous has only a speaker declaration (0 pādas) -> merge!
+      // b) previous verse is incomplete (< 4 pādas) and combining doesn't exceed 4 pādas -> merge!
+      // c) both are 2-line half-verses -> merge into 4-line śloka!
+      if (prev && isQuotedVerse(prev)) {
+        const prevPadas = getVersePadas(prev)
+        const curPadas = getVersePadas(verseText)
+        if (
+          prevPadas.length === 0 ||
+          (prevPadas.length < 4 && prevPadas.length + curPadas.length <= 4) ||
+          (prevPadas.length === 2 && curPadas.length === 2)
+        ) {
+          formatted[formatted.length - 1] = `${prev}\n${verseText}`
+          continue
+        }
+      }
+
       formatted.push(verseText)
     } else {
       formatted.push(normalizeProseWhitespace(block))

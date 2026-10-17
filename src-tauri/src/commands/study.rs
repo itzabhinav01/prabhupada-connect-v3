@@ -18,6 +18,17 @@ pub fn save_highlight(state: State<AppState>, highlight: NewHighlight) -> Result
 }
 
 #[tauri::command]
+pub fn update_highlight(
+    state: State<AppState>,
+    id: i64,
+    color: Option<String>,
+    tags: Option<String>,
+) -> Result<Highlight, String> {
+    let conn = state.user_db.lock().map_err(lock_err)?;
+    user_store::update_highlight(&conn, id, color, tags).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn delete_highlight(state: State<AppState>, id: i64) -> Result<(), String> {
     let conn = state.user_db.lock().map_err(lock_err)?;
     user_store::delete_highlight(&conn, id).map_err(|e| e.to_string())
