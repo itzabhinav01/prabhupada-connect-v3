@@ -24,6 +24,8 @@ function searchableText(record: VerseRecord): string {
   const song = parseSongPayload(record.purports)
   if (song) {
     const parts: string[] = []
+    if (song.bannerTitle) parts.push(song.bannerTitle)
+    if (song.subtitle) parts.push(song.subtitle)
     if (song.intro) parts.push(song.intro)
     if (song.stanzas) {
       for (const st of song.stanzas) {
@@ -36,7 +38,15 @@ function searchableText(record: VerseRecord): string {
     if (song.purport) parts.push(song.purport)
     return parts.join(' \u0000 ')
   }
-  return [record.translation, record.synonyms, record.purports, record.devanagari, record.transliteration]
+  return [
+    record.reference,
+    record.title,
+    record.translation,
+    record.synonyms,
+    record.purports,
+    record.devanagari,
+    record.transliteration,
+  ]
     .filter(Boolean)
     .join(' \u0000 ')
 }
@@ -45,6 +55,7 @@ export function useInPageFind(records: VerseRecord[]) {
   const isOpen = useInPageFindStore((s) => s.isOpen)
   const query = useInPageFindStore((s) => s.query)
   const currentIndex = useInPageFindStore((s) => s.currentIndex)
+  const matchCount = useInPageFindStore((s) => s.matchCount)
   const matchCase = useInPageFindStore((s) => s.matchCase)
   const wholeWord = useInPageFindStore((s) => s.wholeWord)
   const open = useInPageFindStore((s) => s.open)
@@ -72,28 +83,32 @@ export function useInPageFind(records: VerseRecord[]) {
     return result
   }, [records, query, matchCase, wholeWord])
 
+  const totalMatches = matchCount > 0 ? matchCount : matches.length
+
   useEffect(() => {
-    if (matches.length === 0) return
-    const clamped = Math.min(currentIndex, matches.length - 1)
+    if (totalMatches === 0) return
+    const clamped = Math.min(currentIndex, totalMatches - 1)
     if (clamped !== currentIndex) {
       setCurrentIndex(clamped)
       return
     }
-    const targetVerseKey = matches[clamped].recordKey
-    if (targetVerseKey !== activeVerseId) {
-      setActiveVerse(targetVerseKey)
+    if (matches[clamped]) {
+      const targetVerseKey = matches[clamped].recordKey
+      if (targetVerseKey !== activeVerseId) {
+        setActiveVerse(targetVerseKey)
+      }
     }
-  }, [matches, currentIndex, activeVerseId, setActiveVerse, setCurrentIndex])
+  }, [matches, totalMatches, currentIndex, activeVerseId, setActiveVerse, setCurrentIndex])
 
   const next = useCallback(() => {
-    if (matches.length === 0) return
-    setCurrentIndex((currentIndex + 1) % matches.length)
-  }, [matches.length, currentIndex, setCurrentIndex])
+    if (totalMatches === 0) return
+    setCurrentIndex((currentIndex + 1) % totalMatches)
+  }, [totalMatches, currentIndex, setCurrentIndex])
 
   const prev = useCallback(() => {
-    if (matches.length === 0) return
-    setCurrentIndex((currentIndex - 1 + matches.length) % matches.length)
-  }, [matches.length, currentIndex, setCurrentIndex])
+    if (totalMatches === 0) return
+    setCurrentIndex((currentIndex - 1 + totalMatches) % totalMatches)
+  }, [totalMatches, currentIndex, setCurrentIndex])
 
   return {
     isOpen,
@@ -106,6 +121,7 @@ export function useInPageFind(records: VerseRecord[]) {
     wholeWord,
     toggleWholeWord,
     matches,
+    totalMatches,
     currentIndex,
     currentMatch: matches[currentIndex] ?? null,
     next,

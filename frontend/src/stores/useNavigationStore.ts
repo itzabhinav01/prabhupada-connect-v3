@@ -38,7 +38,7 @@ interface NavigationState {
   loadBooks: () => Promise<void>
   loadFolders: () => Promise<void>
   saveCustomBookOrder: (order: string[]) => Promise<void>
-  selectBook: (book: Book) => Promise<void>
+  selectBook: (book: Book, initialChapterKey?: string) => Promise<void>
   selectChapter: (chapter: TocChapter) => Promise<void>
   setActiveVerse: (verseId: string) => void
   jumpToVerse: (verseId: string) => void
@@ -47,11 +47,13 @@ interface NavigationState {
   nextVerse: () => void
   prevVerse: () => void
   nextChapter: () => Promise<void>
-  prevChapter: () => Promise<void>
+  prevChapter: (landOnLastVerse?: boolean) => Promise<void>
   /** Jumps to a citation target (bookKey/chapterKey/recordKey), verifying
    * the verse actually exists in this corpus before navigating anywhere. */
   navigateToCitation: (bookKey: string, chapterKey: string, recordKey: string) => Promise<boolean>
 }
+
+let navSeq = 0
 
 export const useNavigationStore = create<NavigationState>((set, get) => ({
   books: [],
@@ -95,7 +97,8 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
     await saveSetting('customBookOrder', JSON.stringify(order))
   },
 
-  selectBook: async (book: Book) => {
+  selectBook: async (book: Book, initialChapterKey?: string) => {
+    const seq = ++navSeq
     set({
       selectedBook: book,
       toc: [],
@@ -103,32 +106,79 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
       chapterRecords: [],
       activeVerseId: null,
       isLoadingToc: true,
+      isLoadingChapter: true,
       error: null,
     })
     try {
       const toc = await getBookToc(book.bookKey)
+      if (seq !== navSeq) return
       set({ toc, isLoadingToc: false })
+
       if (toc.length > 0) {
-        await get().selectChapter(toc[0])
+        const targetChapter = initialChapterKey
+          ? toc.find((c) => c.chapterKey === initialChapterKey) ?? toc[0]
+          : toc[0]
+        set({ selectedChapter: targetChapter })
+
+        const records = await getChapterRecords(book.bookKey, targetChapter.chapterKey)
+        if (seq !== navSeq) return
+
+        const currentActive = get().activeVerseId
+        set({
+          chapterRecords: records,
+          activeVerseId:
+            currentActive && records.some((r) => r.recordKey === currentActive)
+              ? currentActive
+              : records[0]?.recordKey ?? null,
+          isLoadingChapter: false,
+          error: null,
+        })
+      } else {
+        set({ isLoadingChapter: false })
       }
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : String(e), isLoadingToc: false })
+      if (seq === navSeq) {
+        set({
+          error: e instanceof Error ? e.message : String(e),
+          isLoadingToc: false,
+          isLoadingChapter: false,
+        })
+      }
+    } finally {
+      if (seq === navSeq) {
+        if (get().isLoadingToc) set({ isLoadingToc: false })
+        if (get().isLoadingChapter) set({ isLoadingChapter: false })
+      }
     }
   },
 
   selectChapter: async (chapter: TocChapter) => {
     const { selectedBook } = get()
     if (!selectedBook) return
+    const seq = ++navSeq
     set({ selectedChapter: chapter, chapterRecords: [], isLoadingChapter: true, error: null })
     try {
       const records = await getChapterRecords(selectedBook.bookKey, chapter.chapterKey)
+      if (seq !== navSeq) return
+
+      const currentActive = get().activeVerseId
       set({
         chapterRecords: records,
-        activeVerseId: records[0]?.recordKey ?? null,
+        activeVerseId:
+          currentActive && records.some((r) => r.recordKey === currentActive)
+            ? currentActive
+            : records[0]?.recordKey ?? null,
         isLoadingChapter: false,
+        error: null,
       })
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : String(e), isLoadingChapter: false })
+      if (seq === navSeq) {
+        set({ error: e instanceof Error ? e.message : String(e), isLoadingChapter: false })
+      }
+    } finally {
+      if (seq === navSeq && get().isLoadingChapter) {
+        set({ isLoadingChapter: false })
+      }
     }
   },
 
@@ -153,7 +203,8 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
     const idx = chapterRecords.findIndex((r) => r.recordKey === activeVerseId)
     if (idx === -1) return
     if (idx < chapterRecords.length - 1) {
-      set({ activeVerseId: chapterRecords[idx + 1].recordKey })
+      const nextKey = chapterRecords[idx + 1].recordKey
+      set((s) => ({ activeVerseId: nextKey, jumpToken: s.jumpToken + 1 }))
     } else {
       void get().nextChapter()
     }
@@ -164,9 +215,10 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
     const idx = chapterRecords.findIndex((r) => r.recordKey === activeVerseId)
     if (idx === -1) return
     if (idx > 0) {
-      set({ activeVerseId: chapterRecords[idx - 1].recordKey })
+      const prevKey = chapterRecords[idx - 1].recordKey
+      set((s) => ({ activeVerseId: prevKey, jumpToken: s.jumpToken + 1 }))
     } else {
-      void get().prevChapter()
+      void get().prevChapter(true)
     }
   },
 
@@ -176,19 +228,23 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
     const idx = toc.findIndex((c) => c.chapterKey === selectedChapter.chapterKey)
     if (idx === -1 || idx >= toc.length - 1) return
     await get().selectChapter(toc[idx + 1])
+    const records = get().chapterRecords
+    if (records.length > 0) {
+      const firstKey = records[0].recordKey
+      set((s) => ({ activeVerseId: firstKey, jumpToken: s.jumpToken + 1 }))
+    }
   },
 
-  prevChapter: async () => {
+  prevChapter: async (landOnLastVerse = false) => {
     const { toc, selectedChapter } = get()
     if (!selectedChapter) return
     const idx = toc.findIndex((c) => c.chapterKey === selectedChapter.chapterKey)
     if (idx <= 0) return
     await get().selectChapter(toc[idx - 1])
-    // Land on the last verse of the previous chapter, matching the natural
-    // direction of travel when paging backwards past a chapter boundary.
     const records = get().chapterRecords
     if (records.length > 0) {
-      set({ activeVerseId: records[records.length - 1].recordKey })
+      const targetKey = landOnLastVerse ? records[records.length - 1].recordKey : records[0].recordKey
+      set((s) => ({ activeVerseId: targetKey, jumpToken: s.jumpToken + 1 }))
     }
   },
 
@@ -206,13 +262,18 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
     if (!book) return false
 
     const alreadyOnBook = get().selectedBook?.bookKey === bookKey
-    const toc = alreadyOnBook ? get().toc : await getBookToc(bookKey).catch(() => [])
-    const chapter = toc.find((c) => c.chapterKey === chapterKey)
-    if (!chapter) return false
-
-    if (!alreadyOnBook || get().selectedChapter?.chapterKey !== chapterKey) {
-      set({ selectedBook: book, toc })
-      await get().selectChapter(chapter)
+    if (!alreadyOnBook) {
+      await get().selectBook(book, chapterKey)
+    } else if (get().selectedChapter?.chapterKey !== chapterKey) {
+      let toc = get().toc
+      if (toc.length === 0) {
+        toc = await getBookToc(bookKey).catch(() => [])
+        set({ toc })
+      }
+      const chapter = toc.find((c) => c.chapterKey === chapterKey)
+      if (chapter) {
+        await get().selectChapter(chapter)
+      }
     }
     get().jumpToVerse(resolvedRecordKey)
     return true

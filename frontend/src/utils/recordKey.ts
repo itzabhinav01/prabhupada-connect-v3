@@ -66,6 +66,14 @@ export function deriveNavigationTarget(recordKey: string): { bookKey: string; ch
     const lastSegment = suffix.slice(suffix.lastIndexOf('-') + 1)
     if (/^\d+$/.test(lastSegment)) return { bookKey, chapterKey: `MM::VERSE-${lastSegment}` }
   }
+  if (bookKey === 'BS') {
+    if (suffix === '(NONE)-FOREWORD') return { bookKey, chapterKey: 'BS::FOREWORD' }
+  }
+  if (bookKey === 'SPS') {
+    if (suffix.startsWith('SEC-')) return { bookKey, chapterKey: recordKey }
+    const sectionNum = suffix.split('.')[0]
+    if (/^\d+$/.test(sectionNum)) return { bookKey, chapterKey: `SPS-SEC-${sectionNum}` }
+  }
 
   const dashIdx2 = suffix.indexOf('-')
   if (dashIdx2 !== -1) {

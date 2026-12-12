@@ -51,6 +51,17 @@ export function ConcordanceDrawer({ lemma, onClose }: { lemma: string; onClose: 
     }
   }, [lemma])
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
   const bookTitle = (bookKey: string) => books.find((b) => b.bookKey === bookKey)?.title ?? bookKey
 
   const filteredMatches = useMemo(() => {

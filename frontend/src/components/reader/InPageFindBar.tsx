@@ -56,16 +56,16 @@ export function InPageFindBar({ find }: { find: ReturnType<typeof useInPageFind>
         [ab]
       </button>
       <span className="text-xs text-neutral-500 tabular-nums whitespace-nowrap px-1">
-        {find.matches.length === 0
+        {find.totalMatches === 0
           ? find.query
             ? '0 of 0'
             : ''
-          : `${find.currentIndex + 1} of ${find.matches.length}`}
+          : `${find.currentIndex + 1} of ${find.totalMatches}`}
       </span>
       <button
         type="button"
         onClick={find.prev}
-        disabled={find.matches.length === 0}
+        disabled={find.totalMatches === 0}
         title="Previous match (Shift+Enter / ↑)"
         className="p-1 rounded-md text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 disabled:opacity-30"
       >
@@ -74,7 +74,7 @@ export function InPageFindBar({ find }: { find: ReturnType<typeof useInPageFind>
       <button
         type="button"
         onClick={find.next}
-        disabled={find.matches.length === 0}
+        disabled={find.totalMatches === 0}
         title="Next match (Enter / ↓)"
         className="p-1 rounded-md text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 disabled:opacity-30"
       >

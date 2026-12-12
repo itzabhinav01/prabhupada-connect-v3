@@ -76,6 +76,17 @@ export function ChantingGuide({
   const [playing, setPlaying] = useState(false)
   const tick = useMetronome(bpm, playing)
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
   // Rendered through a portal to document.body: this drawer uses
   // `position: fixed` to cover the viewport, but it lives inside VerseView,
   // which sits inside TanStack Virtual's `transform`-positioned item

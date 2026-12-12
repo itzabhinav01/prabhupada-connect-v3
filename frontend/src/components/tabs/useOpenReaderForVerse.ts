@@ -77,15 +77,16 @@ export function useOpenReaderForChapter() {
     const book = bookList.find((b) => b.bookKey === bookKey)
     if (!book) return
 
-    if (useNavigationStore.getState().selectedBook?.bookKey !== bookKey) {
-      await selectBook(book)
-    }
-    await selectChapter(chapter)
-
     navigateActiveTab({
       type: 'reader',
       title: `${bookTitle} — ${chapter.label}`,
       payload: { bookKey, chapterKey: chapter.chapterKey, verseId: chapter.firstRecordKey },
     })
+
+    if (useNavigationStore.getState().selectedBook?.bookKey !== bookKey) {
+      await selectBook(book, chapter.chapterKey)
+    } else if (useNavigationStore.getState().selectedChapter?.chapterKey !== chapter.chapterKey) {
+      await selectChapter(chapter)
+    }
   }
 }

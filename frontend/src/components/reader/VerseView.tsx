@@ -5,7 +5,12 @@ import { ChantingGuide } from '../chanting/ChantingGuide'
 import { analyzeMeter } from '../chanting/meter'
 import { ConcordanceDrawer } from '../study/ConcordanceDrawer'
 import { HighlightPopover } from '../study/HighlightPopover'
-import { renderParagraphWithSpeaker, renderSegmentWithHighlights, renderSynonymsSegment } from '../study/HighlightedText'
+import {
+  renderParagraphWithSpeaker,
+  renderProseParagraph,
+  renderSegmentWithHighlights,
+  renderSynonymsSegment,
+} from '../study/HighlightedText'
 import { buildHighlightSegments, getSynonymsFlat, getSynonymsFlatForText, parseSongPayload } from '../study/highlightable'
 import { SelectionToolbar } from '../study/SelectionToolbar'
 import { classifyPurportParagraph, cleanDevanagari, formatQuotedVerse } from './purportFormatting'
@@ -328,7 +333,7 @@ export function VerseView({
                       className="mb-5 border-l-2 border-amber-500/70 pl-4 py-1 leading-relaxed font-medium break-words"
                       style={{ color: 'var(--text-primary)', fontSize: 'var(--font-size-translation)' }}
                     >
-                      {renderSegmentWithHighlights(s, highlights, handleHighlightClick)}
+                      {renderProseParagraph(s, highlights, handleHighlightClick)}
                     </blockquote>
                   </div>
                 ))}
@@ -381,7 +386,7 @@ export function VerseView({
                       }
                       return (
                         <p key={s.key} data-segment-key={s.key} className="mb-4 last:mb-0">
-                          {rendered}
+                          {renderProseParagraph(s, highlights, handleHighlightClick)}
                         </p>
                       )
                     })}

@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 
+import { useInPageFindStore } from '../../stores/useInPageFindStore'
+import { useNavigationStore } from '../../stores/useNavigationStore'
 import { normalizeIast, normalizeIastWithOffsets } from '../../utils/iast'
 import { findAllOccurrences } from './findMatchUtils'
 
@@ -15,16 +17,6 @@ function highlightApiAvailable(): boolean {
   return typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined'
 }
 
-/**
- * Highlights every on-screen occurrence of `query` inside `containerSelector`
- * using `CSS.highlights` — Range objects referencing the *existing* text
- * nodes React already rendered, not DOM mutation, so this can never conflict
- * with React's own reconciliation of that subtree (unlike wrapping matches
- * in injected `<mark>` elements). Because the reader virtualizes long
- * chapters, only whatever verses are currently mounted get highlighted;
- * a `MutationObserver` re-scans whenever the mounted set changes (i.e. on
- * scroll), so the highlight set stays current as new verses mount.
- */
 export interface FindMatchMeta {
   recordKey: string
   occurrenceIndex: number
@@ -34,6 +26,17 @@ interface RangeOccurrence {
   range: Range
   recordKey: string | null
   occurrenceIndex: number
+}
+
+export interface UseHighlightFindMatchesOptions {
+  rootRef: React.RefObject<HTMLDivElement | null>
+  isActive?: boolean
+  query: string
+  currentIndex: number
+  matchCase?: boolean
+  wholeWord?: boolean
+  currentMatch?: FindMatchMeta | null
+  targetVerseKey?: string | null
 }
 
 function scrollRangeIntoView(range: Range, container: HTMLElement) {
@@ -47,25 +50,18 @@ function scrollRangeIntoView(range: Range, container: HTMLElement) {
   }
 
   const containerRect = container.getBoundingClientRect()
-  const padding = 80
-  const isFullyVisible =
-    rangeRect.top >= containerRect.top + padding &&
-    rangeRect.bottom <= containerRect.bottom - padding
+  const offsetFromContainerTop = rangeRect.top - containerRect.top
+  const targetScrollTop =
+    container.scrollTop + offsetFromContainerTop - container.clientHeight / 2 + rangeRect.height / 2
 
-  if (!isFullyVisible) {
-    const offsetFromContainerTop = rangeRect.top - containerRect.top
-    const targetScrollTop =
-      container.scrollTop + offsetFromContainerTop - container.clientHeight / 2 + rangeRect.height / 2
-
-    container.scrollTo({
-      top: Math.max(0, targetScrollTop),
-      behavior: 'smooth',
-    })
-  }
+  container.scrollTo({
+    top: Math.max(0, targetScrollTop),
+    behavior: 'smooth',
+  })
 }
 
 /**
- * Highlights every on-screen occurrence of `query` inside `containerSelector`
+ * Highlights every on-screen occurrence of `query` inside the reader container
  * using `CSS.highlights` — Range objects referencing the *existing* text
  * nodes React already rendered, not DOM mutation.
  *
@@ -73,38 +69,46 @@ function scrollRangeIntoView(range: Range, container: HTMLElement) {
  * and automatically scrolls the active match into view (centered), matching
  * standard browser Ctrl+F behavior.
  */
-export function useHighlightFindMatches(
-  containerSelector: string,
-  query: string,
-  currentIndex: number,
+export function useHighlightFindMatches({
+  rootRef,
+  isActive = true,
+  query,
+  currentIndex,
   matchCase = false,
   wholeWord = false,
-  currentMatch: FindMatchMeta | null = null,
-  targetVerseKey: string | null = null,
-) {
+  currentMatch = null,
+  targetVerseKey = null,
+}: UseHighlightFindMatchesOptions) {
   const lastScrollKeyRef = useRef<string>('')
 
   useEffect(() => {
     if (!highlightApiAvailable()) return
-    const cleanedQuery = query.replace(/^["'“”]+|["'“”]+$/g, '').trim()
-    if (!cleanedQuery) {
+    if (!isActive) {
       CSS.highlights.delete(ALL_MATCHES_NAME)
       CSS.highlights.delete(ACTIVE_MATCH_NAME)
       return
     }
 
-    const needle = matchCase ? cleanedQuery : normalizeIast(cleanedQuery)
-    const terms = !matchCase && cleanedQuery.includes(' ')
-      ? cleanedQuery
-          .split(/\s+/)
-          .map((w) => normalizeIast(w.trim()))
-          .filter((w) => w.length > 1)
-      : []
+    const cleanedQuery = query.replace(/^["'“”]+|["'“”]+$/g, '').trim()
+    if (!cleanedQuery) {
+      CSS.highlights.delete(ALL_MATCHES_NAME)
+      CSS.highlights.delete(ACTIVE_MATCH_NAME)
+      useInPageFindStore.getState().setMatchCount(0)
+      return
+    }
 
-    let scrollTimer: number | null = null
+    const needle = matchCase ? cleanedQuery : normalizeIast(cleanedQuery)
+    const terms =
+      !matchCase && cleanedQuery.includes(' ')
+        ? cleanedQuery
+            .split(/\s+/)
+            .map((w) => normalizeIast(w.trim()))
+            .filter((w) => w.length > 1)
+        : []
 
     const scan = () => {
-      const container = document.querySelector(containerSelector)
+      const container =
+        (rootRef.current?.querySelector('[data-reader-canvas]') as HTMLElement | null) ?? rootRef.current
       if (!container) return
 
       const allRanges: Range[] = []
@@ -177,6 +181,9 @@ export function useHighlightFindMatches(
         }
       }
 
+      // Update total match count in find bar so it matches the real DOM count
+      useInPageFindStore.getState().setMatchCount(allRanges.length)
+
       if (allRanges.length === 0) {
         CSS.highlights.delete(ALL_MATCHES_NAME)
         CSS.highlights.delete(ACTIVE_MATCH_NAME)
@@ -210,22 +217,26 @@ export function useHighlightFindMatches(
       }
 
       // Smoothly scroll to the active match when query, verse, or match index changes
-      const scrollKey = `${query}:${targetVerseKey ?? ''}:${currentIndex}:${currentMatch?.recordKey ?? ''}:${currentMatch?.occurrenceIndex ?? -1}`
+      const scrollKey = `${cleanedQuery}:${targetVerseKey ?? ''}:${currentIndex}:${currentMatch?.recordKey ?? ''}:${currentMatch?.occurrenceIndex ?? -1}`
       if (activeRange && scrollKey !== lastScrollKeyRef.current) {
         lastScrollKeyRef.current = scrollKey
-        if (scrollTimer) window.clearTimeout(scrollTimer)
-        // 120ms timeout ensures ContinuousReader's initial mount scroll has settled
-        scrollTimer = window.setTimeout(() => {
-          if (container instanceof HTMLElement) {
+        requestAnimationFrame(() => {
+          if (container instanceof HTMLElement && activeRange) {
             scrollRangeIntoView(activeRange, container)
+            const verseEl = (activeRange.startContainer.parentElement as HTMLElement | null)?.closest('[data-verse-key]')
+            const verseKey = verseEl?.getAttribute('data-verse-key')
+            if (verseKey && verseKey !== useNavigationStore.getState().activeVerseId) {
+              useNavigationStore.getState().setActiveVerse(verseKey)
+            }
           }
-        }, 120)
+        })
       }
     }
 
     scan()
 
-    const container = document.querySelector(containerSelector)
+    const container =
+      (rootRef.current?.querySelector('[data-reader-canvas]') as HTMLElement | null) ?? rootRef.current
     let observer: MutationObserver | null = null
     if (container) {
       observer = new MutationObserver(() => scan())
@@ -233,10 +244,9 @@ export function useHighlightFindMatches(
     }
 
     return () => {
-      if (scrollTimer) window.clearTimeout(scrollTimer)
       observer?.disconnect()
       CSS.highlights.delete(ALL_MATCHES_NAME)
       CSS.highlights.delete(ACTIVE_MATCH_NAME)
     }
-  }, [containerSelector, query, currentIndex, matchCase, wholeWord, currentMatch, targetVerseKey])
+  }, [rootRef, isActive, query, currentIndex, matchCase, wholeWord, currentMatch, targetVerseKey])
 }

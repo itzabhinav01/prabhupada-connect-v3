@@ -177,3 +177,23 @@ fn bg_front_matter_is_unaffected_by_the_prose_numbering_fix() {
     assert!(toc.iter().any(|c| c.label == "Setting the Scene"), "got: {:?}", toc.iter().map(|c| &c.label).collect::<Vec<_>>());
 }
 
+#[test]
+fn brahma_samhita_loads_correctly() {
+    let conn = open_corpus_readonly();
+    let toc = corpus::get_book_toc(&conn, "BS").expect("BS toc should build");
+    assert_eq!(toc.len(), 2, "BS should have exactly Foreword and Chapter 5");
+    assert_eq!(toc[0].chapter_key, "BS::FOREWORD");
+    assert_eq!(toc[0].label, "Foreword");
+    assert_eq!(toc[0].record_count, 1);
+    assert_eq!(toc[1].chapter_key, "BS::5");
+    assert_eq!(toc[1].label, "Chapter 5");
+    assert_eq!(toc[1].record_count, 62);
+
+    for ch in &toc {
+        let recs = corpus::get_chapter_records(&conn, "BS", &ch.chapter_key).expect("chapter records");
+        assert_eq!(recs.len() as i64, ch.record_count, "chapter {} record count mismatch", ch.chapter_key);
+    }
+}
+
+
+

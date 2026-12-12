@@ -219,6 +219,9 @@ fn book_specific_group_override(book_key: &str, record_key: &str) -> Option<(Str
                 .all(|c| c.is_ascii_digit())
                 .then(|| (format!("{book_key}::VERSE-{n}"), format!("Verse {n}")))
         }
+        "BS" if record_key == "BS-(NONE)-FOREWORD" => {
+            Some((format!("{book_key}::FOREWORD"), "Foreword".to_string()))
+        }
         _ => None,
     }
 }

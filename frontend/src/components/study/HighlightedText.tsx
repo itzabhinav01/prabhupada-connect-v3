@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { renderWithCitations } from '../reader/CitationLink'
+import { findInlineSlokaSpans } from '../reader/inlineSloka'
 import type { SynonymFlat } from '../reader/synonymsFormatting'
 import type { Highlight } from '../../types/study'
 import { highlightsForSegment, type TextSegment } from './highlightable'
@@ -168,22 +169,85 @@ export function renderSynonymsSegment(
   return renderWithStyleRegions(segment, regions, highlights, onHighlightClick)
 }
 
+/**
+ * Renders a prose purport paragraph, automatically styling any embedded Sanskrit/Bengali
+ * verses or quotations in italics (.inline-sloka) while preserving user highlights and citations.
+ * Optionally supports an initial speaker prefix for dialogue paragraphs.
+ */
+export function renderProseParagraph(
+  segment: TextSegment,
+  highlights: Highlight[],
+  onHighlightClick: (highlight: Highlight, anchorEl: HTMLElement) => void,
+  speakerPrefixEnd?: number,
+): ReactNode {
+  const regions: StyleRegion[] = []
+
+  if (speakerPrefixEnd && speakerPrefixEnd > 0) {
+    regions.push({
+      start: 0,
+      end: speakerPrefixEnd,
+      render: (text: string) => <span className="speaker-name">{text}</span>,
+    })
+  }
+
+  const slokaSpans = findInlineSlokaSpans(segment.text)
+  slokaSpans.forEach((span) => {
+    // If dialogue prefix exists, ensure span starts after it
+    if (speakerPrefixEnd && span.start < speakerPrefixEnd) return
+    regions.push({
+      start: span.start,
+      end: span.end,
+      render: (text: string) => <span className="inline-sloka">{renderWithCitations(text)}</span>,
+    })
+  })
+
+  if (regions.length === 0) {
+    return renderSegmentWithHighlights(segment, highlights, onHighlightClick)
+  }
+
+  regions.sort((a, b) => a.start - b.start)
+  return renderWithStyleRegions(segment, regions, highlights, onHighlightClick)
+}
+
 /** Milestone 3.3: renders a purport paragraph classified as dialogue
  * (`"Reporter: What about..."`), styling the `Speaker:` prefix distinctly
- * from the spoken text that follows — same highlight-preserving merge as
- * synonyms, just with one prefix region instead of many lemma regions. */
+ * from the spoken text that follows, plus any inline Sanskrit ślokas in italics. */
 export function renderParagraphWithSpeaker(
   segment: TextSegment,
   speakerPrefixEnd: number,
   highlights: Highlight[],
   onHighlightClick: (highlight: Highlight, anchorEl: HTMLElement) => void,
 ): ReactNode {
-  const regions: StyleRegion[] = [
-    {
-      start: 0,
-      end: speakerPrefixEnd,
-      render: (text: string) => <span className="speaker-name">{text}</span>,
-    },
-  ]
-  return renderWithStyleRegions(segment, regions, highlights, onHighlightClick)
+  return renderProseParagraph(segment, highlights, onHighlightClick, speakerPrefixEnd)
+}
+
+/**
+ * Lightweight helper to render prose text (e.g. in ParallelScripturePanel)
+ * with inline Sanskrit verses in italics (.inline-sloka) and citations turned
+ * into clickable links, for callers without interactive segment highlights.
+ */
+export function renderProseWithInlineSlokas(text: string): ReactNode {
+  const spans = findInlineSlokaSpans(text)
+  if (spans.length === 0) return renderWithCitations(text)
+
+  const pieces: ReactNode[] = []
+  let cursor = 0
+
+  spans.forEach((span) => {
+    if (span.start > cursor) {
+      pieces.push(<span key={`text-${cursor}`}>{renderWithCitations(text.slice(cursor, span.start))}</span>)
+    }
+    pieces.push(
+      <span key={`sloka-${span.start}`} className="inline-sloka">
+        {renderWithCitations(text.slice(span.start, span.end))}
+      </span>,
+    )
+    cursor = span.end
+  })
+
+  if (cursor < text.length) {
+    pieces.push(<span key="text-end">{renderWithCitations(text.slice(cursor))}</span>)
+  }
+
+  return pieces
 }

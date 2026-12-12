@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 
+import { getBookToc } from '../services/api'
 import { useNavigationStore } from './useNavigationStore'
 import { useTabStore, type ReaderTabPayload } from './useTabStore'
 
@@ -27,7 +28,7 @@ export function useReaderTabSync() {
   const loadBooks = useNavigationStore((s) => s.loadBooks)
   const selectBook = useNavigationStore((s) => s.selectBook)
   const selectChapter = useNavigationStore((s) => s.selectChapter)
-  const setActiveVerse = useNavigationStore((s) => s.setActiveVerse)
+  const jumpToVerse = useNavigationStore((s) => s.jumpToVerse)
 
   const activeTab = tabs.find((t) => t.id === activeTabId)
   const lastRestoredTabId = useRef<string | null>(null)
@@ -35,7 +36,10 @@ export function useReaderTabSync() {
   // Restore the active reader tab's remembered position into the shared
   // nav store whenever the active tab changes to a different reader tab.
   useEffect(() => {
-    if (!activeTab || activeTab.type !== 'reader') return
+    if (!activeTab || activeTab.type !== 'reader') {
+      lastRestoredTabId.current = null
+      return
+    }
     if (lastRestoredTabId.current === activeTab.id) return
     lastRestoredTabId.current = activeTab.id
 
@@ -50,33 +54,34 @@ export function useReaderTabSync() {
       if (!book) return
 
       const alreadyOnBook = useNavigationStore.getState().selectedBook?.bookKey === payload.bookKey
-      if (!alreadyOnBook) {
-        await selectBook(book)
-      }
+      const currentChapterKey = useNavigationStore.getState().selectedChapter?.chapterKey
 
-      if (payload.chapterKey) {
-        const currentChapterKey = useNavigationStore.getState().selectedChapter?.chapterKey
-        if (currentChapterKey !== payload.chapterKey) {
-          const toc = useNavigationStore.getState().toc
-          const chapter = toc.find((c) => c.chapterKey === payload.chapterKey)
-          if (chapter) await selectChapter(chapter)
+      if (!alreadyOnBook) {
+        await selectBook(book, payload.chapterKey ?? undefined)
+      } else if (payload.chapterKey && currentChapterKey !== payload.chapterKey) {
+        let toc = useNavigationStore.getState().toc
+        if (toc.length === 0) {
+          toc = await getBookToc(payload.bookKey).catch(() => [])
+          useNavigationStore.setState({ toc })
         }
+        const chapter = toc.find((c) => c.chapterKey === payload.chapterKey)
+        if (chapter) await selectChapter(chapter)
       }
 
       if (payload.verseId) {
-        setActiveVerse(payload.verseId)
+        jumpToVerse(payload.verseId)
       }
     })()
-  }, [activeTab, books, loadBooks, selectBook, selectChapter, setActiveVerse])
+  }, [activeTab, books, loadBooks, selectBook, selectChapter, jumpToVerse])
 
   // While a reader tab is active, keep its payload in sync with the live
   // nav store so switching away and back restores this exact position.
   useEffect(() => {
     if (!activeTab || activeTab.type !== 'reader') return
-    if (!selectedBook) return
+    if (!selectedBook || !selectedChapter) return
     if (lastRestoredTabId.current !== activeTab.id) return
     const payload = activeTab.payload as ReaderTabPayload
-    const nextChapterKey = selectedChapter?.chapterKey ?? null
+    const nextChapterKey = selectedChapter.chapterKey
     // Guard against a write-back -> new tab-object-identity -> effect-rerun
     // loop: only write when the content actually changed, not just the
     // `activeTab` object reference (which changes on every tab-array update,
@@ -94,13 +99,11 @@ export function useReaderTabSync() {
       verseId: activeVerseId,
     } satisfies ReaderTabPayload)
 
-    // Book switched out from under this tab (e.g. via Header's breadcrumb
-    // dropdown, not a tab-open action) — keep the tab label truthful.
-    if (payload.bookKey !== selectedBook.bookKey) {
-      const title = selectedChapter
-        ? `${selectedBook.title ?? selectedBook.bookKey} — ${selectedChapter.label}`
-        : selectedBook.title ?? selectedBook.bookKey
-      renameTab(activeTab.id, title)
+    // Keep the tab label truthful whenever book or chapter changes:
+    const titlePrefix = selectedBook.title ?? selectedBook.bookKey
+    const expectedTitle = `${titlePrefix} — ${selectedChapter.label}`
+    if (activeTab.title !== expectedTitle) {
+      renameTab(activeTab.id, expectedTitle)
     }
   }, [activeTab, selectedBook, selectedChapter, activeVerseId, updateTabPayload, renameTab])
 }

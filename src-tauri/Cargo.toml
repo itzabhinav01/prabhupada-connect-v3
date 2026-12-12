@@ -1,6 +1,6 @@
 [package]
 name = "prabhupadaconnectv3"
-version = "0.2.2"
+version = "0.2.3"
 description = "Prabhupada Connect v3 - scripture study desktop app"
 edition = "2021"
 rust-version = "1.80"

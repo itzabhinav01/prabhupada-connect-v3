@@ -7,7 +7,29 @@ import { VerseView } from './VerseView'
 
 const chapterScrollMemory = new Map<string, number>()
 
-export function ContinuousReader({ records }: { records: VerseRecord[] }) {
+function getSavedScrollTop(tabId: string | undefined, scrollKey: string): number | undefined {
+  if (tabId && chapterScrollMemory.has(`${tabId}:${scrollKey}`)) {
+    return chapterScrollMemory.get(`${tabId}:${scrollKey}`)
+  }
+  return chapterScrollMemory.get(scrollKey)
+}
+
+function saveScrollTop(tabId: string | undefined, scrollKey: string, top: number) {
+  chapterScrollMemory.set(scrollKey, top)
+  if (tabId) {
+    chapterScrollMemory.set(`${tabId}:${scrollKey}`, top)
+  }
+}
+
+export function ContinuousReader({
+  records,
+  isActive = true,
+  tabId,
+}: {
+  records: VerseRecord[]
+  isActive?: boolean
+  tabId?: string
+}) {
   const containerRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Map<string, HTMLElement>>(new Map())
   const readingWidth = useReaderStore((s) => s.readingWidth)
@@ -21,16 +43,83 @@ export function ContinuousReader({ records }: { records: VerseRecord[] }) {
   const restoredForChapterRef = useRef<string | null>(null)
   const restoredJumpTokenRef = useRef<number>(-1)
   const suppressScrollSyncRef = useRef(false)
+  const wasActiveRef = useRef(isActive)
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    if (suppressScrollSyncRef.current) return
-    chapterScrollMemory.set(scrollKey, e.currentTarget.scrollTop)
+    if (!isActive || suppressScrollSyncRef.current) return
+    const top = e.currentTarget.scrollTop
+    // If scrollTop is 0 but scrollHeight <= clientHeight, the content hasn't rendered or is empty;
+    // don't overwrite a positive saved position!
+    if (top === 0 && e.currentTarget.scrollHeight <= e.currentTarget.clientHeight) {
+      return
+    }
+    saveScrollTop(tabId, scrollKey, top)
   }
+
+  // Save scroll position immediately as this tab becomes inactive:
+  useEffect(() => {
+    if (!isActive && wasActiveRef.current) {
+      const container = containerRef.current
+      if (container && container.scrollTop > 0) {
+        saveScrollTop(tabId, scrollKey, container.scrollTop)
+      }
+    }
+    wasActiveRef.current = isActive
+  }, [isActive, scrollKey, tabId])
+
+  // Restore scroll position whenever this tab transitions from inactive to active:
+  useEffect(() => {
+    if (!isActive || records.length === 0) return
+
+    const container = containerRef.current
+    if (!container) return
+
+    const savedTop = getSavedScrollTop(tabId, scrollKey)
+    if (savedTop !== undefined && savedTop > 0) {
+      suppressScrollSyncRef.current = true
+      container.scrollTop = savedTop
+      // Re-apply on animation frames and short timeout to allow Header insertion and flex layout to settle
+      const rafId = requestAnimationFrame(() => {
+        if (container) container.scrollTop = savedTop
+      })
+      const timer50 = window.setTimeout(() => {
+        if (container) container.scrollTop = savedTop
+      }, 50)
+      const timer200 = window.setTimeout(() => {
+        suppressScrollSyncRef.current = false
+      }, 200)
+      return () => {
+        cancelAnimationFrame(rafId)
+        window.clearTimeout(timer50)
+        window.clearTimeout(timer200)
+      }
+    }
+
+    // Fallback: scroll active verse into view
+    const currentActiveVerse = activeVerseId ?? useNavigationStore.getState().activeVerseId
+    if (currentActiveVerse) {
+      const targetEl = itemRefs.current.get(currentActiveVerse)
+      if (targetEl) {
+        suppressScrollSyncRef.current = true
+        targetEl.scrollIntoView({ behavior: 'instant', block: 'start' })
+        const rafId = requestAnimationFrame(() => {
+          targetEl.scrollIntoView({ behavior: 'instant', block: 'start' })
+        })
+        const timer = window.setTimeout(() => {
+          suppressScrollSyncRef.current = false
+        }, 200)
+        return () => {
+          cancelAnimationFrame(rafId)
+          window.clearTimeout(timer)
+        }
+      }
+    }
+  }, [isActive, records, scrollKey, tabId, activeVerseId])
 
   // Scroll restoration: smoothly scroll to activeVerseId when jumpToken changes,
   // or restore exact pixel position when returning to a chapter.
   useEffect(() => {
-    if (records.length === 0) return
+    if (records.length === 0 || !isActive) return
     const chapterChanged = restoredForChapterRef.current !== selectedChapterKey
     const jumped = restoredJumpTokenRef.current !== jumpToken
     if (!chapterChanged && !jumped) return
@@ -55,14 +144,20 @@ export function ContinuousReader({ records }: { records: VerseRecord[] }) {
     }
 
     // Returning to a chapter already scrolled in: restore exact pixel position
-    if (chapterScrollMemory.has(scrollKey)) {
-      const savedTop = chapterScrollMemory.get(scrollKey)!
+    const savedTop = getSavedScrollTop(tabId, scrollKey)
+    if (savedTop !== undefined && savedTop > 0) {
       suppressScrollSyncRef.current = true
       container.scrollTop = savedTop
+      const rafId = requestAnimationFrame(() => {
+        if (container) container.scrollTop = savedTop
+      })
       const timer = window.setTimeout(() => {
         suppressScrollSyncRef.current = false
       }, 150)
-      return () => window.clearTimeout(timer)
+      return () => {
+        cancelAnimationFrame(rafId)
+        window.clearTimeout(timer)
+      }
     }
 
     // Initial load: scroll to active verse or top of chapter
@@ -78,7 +173,7 @@ export function ContinuousReader({ records }: { records: VerseRecord[] }) {
         return () => window.clearTimeout(timer)
       }
     }
-  }, [selectedChapterKey, jumpToken, records, activeVerseId, scrollKey])
+  }, [selectedChapterKey, jumpToken, records, activeVerseId, scrollKey, isActive, tabId])
 
   // Track active verse via IntersectionObserver as user scrolls
   useEffect(() => {
@@ -87,7 +182,7 @@ export function ContinuousReader({ records }: { records: VerseRecord[] }) {
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (suppressScrollSyncRef.current) return
+        if (!isActive || suppressScrollSyncRef.current) return
         // Pick the topmost visible entry
         const visibleEntries = entries.filter((e) => e.isIntersecting)
         if (visibleEntries.length > 0) {
@@ -111,7 +206,7 @@ export function ContinuousReader({ records }: { records: VerseRecord[] }) {
     })
 
     return () => observer.disconnect()
-  }, [records, setActiveVerse])
+  }, [records, setActiveVerse, isActive])
 
   return (
     <div

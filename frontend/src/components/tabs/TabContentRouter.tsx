@@ -11,12 +11,12 @@ import { PdfTab } from './PdfTab'
 import { SearchTab } from './SearchTab'
 import { SettingsTab } from './SettingsTab'
 
-export function TabContentRouter({ tab }: { tab: Tab }) {
+export function TabContentRouter({ tab, isActive = false }: { tab: Tab; isActive?: boolean }) {
   switch (tab.type) {
     case 'toc':
       return <BookOverviewTab tabId={tab.id} />
     case 'reader':
-      return <ReaderCanvas />
+      return <ReaderCanvas isActive={isActive} tabId={tab.id} />
     case 'search':
       return <SearchTab tabId={tab.id} />
     case 'settings':

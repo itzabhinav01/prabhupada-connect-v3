@@ -51,9 +51,12 @@ function useZoomBadge(fontSize: number) {
   return visible
 }
 
-export function ReaderCanvas() {
+export function ReaderCanvas({ isActive = true, tabId }: { isActive?: boolean; tabId?: string } = {}) {
+  const rootRef = useRef<HTMLDivElement>(null)
   const chapterRecords = useNavigationStore((s) => s.chapterRecords)
   const isLoadingChapter = useNavigationStore((s) => s.isLoadingChapter)
+  const error = useNavigationStore((s) => s.error)
+  const selectChapter = useNavigationStore((s) => s.selectChapter)
   const selectedBook = useNavigationStore((s) => s.selectedBook)
   const selectedChapter = useNavigationStore((s) => s.selectedChapter)
   const readingMode = useNavigationStore((s) => s.readingMode)
@@ -98,15 +101,16 @@ export function ReaderCanvas() {
   const effectiveMatch = find.isOpen ? find.currentMatch : null
   const effectiveTargetVerse = find.isOpen ? null : (searchHitVisible ? activeVerseId : null)
 
-  useHighlightFindMatches(
-    '[data-reader-canvas]',
-    effectiveQuery,
-    effectiveIndex,
-    find.isOpen ? find.matchCase : false,
-    find.isOpen ? find.wholeWord : false,
-    effectiveMatch,
-    effectiveTargetVerse,
-  )
+  useHighlightFindMatches({
+    rootRef,
+    isActive,
+    query: effectiveQuery,
+    currentIndex: effectiveIndex,
+    matchCase: find.isOpen ? find.matchCase : false,
+    wholeWord: find.isOpen ? find.wholeWord : false,
+    currentMatch: effectiveMatch,
+    targetVerseKey: effectiveTargetVerse,
+  })
 
   // Global shortcuts (theme, zen, tabs, Ctrl+F dispatch, Escape) live in
   // AppLayout.tsx so they work from any tab. Only verse navigation stays
@@ -177,7 +181,25 @@ export function ReaderCanvas() {
     )
   }
 
-  if (isLoadingChapter || chapterRecords.length === 0) {
+  if (error) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-neutral-400 text-sm gap-3 p-6">
+        <p className="text-red-400 font-medium">Failed to load chapter</p>
+        <p className="text-xs text-neutral-500 max-w-md text-center">{error}</p>
+        {selectedChapter && (
+          <button
+            type="button"
+            onClick={() => void selectChapter(selectedChapter)}
+            className="px-3 py-1.5 text-xs bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-md border border-neutral-700 transition-colors"
+          >
+            Retry
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  if (isLoadingChapter) {
     return (
       <div className="flex-1 flex items-center justify-center text-neutral-500 text-sm gap-2">
         <Loader2 size={16} className="animate-spin" />
@@ -186,10 +208,27 @@ export function ReaderCanvas() {
     )
   }
 
+  if (chapterRecords.length === 0) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-neutral-500 text-sm gap-2">
+        <p>No records found in this chapter.</p>
+        {selectedChapter && (
+          <button
+            type="button"
+            onClick={() => void selectChapter(selectedChapter)}
+            className="px-3 py-1.5 text-xs bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded-md border border-neutral-700 transition-colors"
+          >
+            Reload Chapter
+          </button>
+        )}
+      </div>
+    )
+  }
+
   const activeRecord = chapterRecords.find((r) => r.recordKey === activeVerseId)
 
   return (
-    <div className="relative flex-1 min-w-0 min-h-0 flex">
+    <div ref={rootRef} className="relative flex-1 min-w-0 min-h-0 flex">
       <div
         className="relative flex-1 min-w-0 min-h-0 flex flex-col"
         onWheel={(e) => {
@@ -200,7 +239,12 @@ export function ReaderCanvas() {
         }}
       >
         {readingMode === 'continuous' ? (
-          <ContinuousReader key={`${selectedBook.bookKey}_${selectedChapter?.chapterKey ?? activeRecord?.parentKey ?? 'all'}`} records={chapterRecords} />
+          <ContinuousReader
+            key={`${tabId ?? 'tab'}_${selectedBook.bookKey}_${selectedChapter?.chapterKey ?? activeRecord?.parentKey ?? 'all'}`}
+            records={chapterRecords}
+            isActive={isActive}
+            tabId={tabId}
+          />
         ) : (
           <FocusReader records={chapterRecords} />
         )}

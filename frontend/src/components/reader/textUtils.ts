@@ -16,9 +16,10 @@ function bareHeadingTitle(text: string): string {
 
 export function isVerseCitation(text: string): boolean {
   const t = text.trim()
+  if (t.length > 100) return false
   return (
-    /^\[\s*(?:[A-Za-zĀĪŪŚṢṚḶāīūśṣṛḷ]+\.?\s*)+\d+(?:\.\d+)*(?:[–\-]\d+)*\s*\]$/.test(t) ||
-    /^\(\s*(?:[A-Za-zĀĪŪŚṢṚḶāīūśṣṛḷ]+\.?\s*)+\d+(?:\.\d+)*(?:[–\-]\d+)*\s*\)$/.test(t)
+    /^\[\s*(?:[A-Za-zĀĪŪŚṢṚḶāīūśṣṛḷ]+(?:\.\s*|\s+))+\d+(?:\.\d+)*(?:[–-]\d+)*\s*\]$/.test(t) ||
+    /^\(\s*(?:[A-Za-zĀĪŪŚṢṚḶāīūśṣṛḷ]+(?:\.\s*|\s+))+\d+(?:\.\d+)*(?:[–-]\d+)*\s*\)$/.test(t)
   )
 }
 

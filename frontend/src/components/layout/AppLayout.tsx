@@ -346,7 +346,7 @@ export function AppLayout() {
                   isActive ? 'visible pointer-events-auto z-10' : 'invisible pointer-events-none z-0'
                 }`}
               >
-                <TabContentRouter tab={tab} />
+                <TabContentRouter tab={tab} isActive={isActive} />
               </div>
             )
           })}

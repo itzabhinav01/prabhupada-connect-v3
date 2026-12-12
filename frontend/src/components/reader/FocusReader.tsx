@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 import { useNavigationStore } from '../../stores/useNavigationStore'
@@ -6,6 +7,7 @@ import type { VerseRecord } from '../../types/scripture'
 import { VerseView } from './VerseView'
 
 export function FocusReader({ records }: { records: VerseRecord[] }) {
+  const containerRef = useRef<HTMLDivElement>(null)
   const readingWidth = useReaderStore((s) => s.readingWidth)
   const activeVerseId = useNavigationStore((s) => s.activeVerseId)
   const nextVerse = useNavigationStore((s) => s.nextVerse)
@@ -14,10 +16,17 @@ export function FocusReader({ records }: { records: VerseRecord[] }) {
   const index = records.findIndex((r) => r.recordKey === activeVerseId)
   const record = index >= 0 ? records[index] : records[0]
 
+  useEffect(() => {
+    if (containerRef.current) {
+      containerRef.current.scrollTop = 0
+    }
+  }, [record?.recordKey])
+
   if (!record) return null
 
   return (
     <div
+      ref={containerRef}
       data-reader-canvas
       className="flex-1 min-w-0 flex flex-col items-center overflow-y-auto overflow-x-hidden scrollbar-thin px-6 py-8"
     >

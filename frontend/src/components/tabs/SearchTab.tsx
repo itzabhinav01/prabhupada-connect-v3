@@ -113,7 +113,7 @@ function BookMultiSelectDropdown({
   }, [open])
 
   const allBookKeys = useMemo(() => books.map((b) => b.bookKey), [books])
-  const isAllSelected = !selectedKeys || selectedKeys.length === 0 || selectedKeys.length === allBookKeys.length
+  const isAllSelected = selectedKeys === undefined || (selectedKeys.length === allBookKeys.length && allBookKeys.length > 0)
 
   const filteredBooks = useMemo(() => {
     if (!filterText.trim()) return books
@@ -123,12 +123,12 @@ function BookMultiSelectDropdown({
 
   const buttonLabel = useMemo(() => {
     if (isAllSelected) return `All Books (${books.length})`
-    if (selectedKeys.length === 0) return 'No Books Selected'
-    if (selectedKeys.length === 1) {
+    if (selectedKeys && selectedKeys.length === 0) return 'No Books Selected'
+    if (selectedKeys && selectedKeys.length === 1) {
       const book = books.find((b) => b.bookKey === selectedKeys[0])
       return book?.title ?? selectedKeys[0]
     }
-    return `${selectedKeys.length} Books Selected`
+    return `${selectedKeys?.length ?? 0} Books Selected`
   }, [isAllSelected, selectedKeys, books])
 
   const toggleBook = (key: string) => {
@@ -151,7 +151,8 @@ function BookMultiSelectDropdown({
   }
 
   const selectScripturesOnly = () => {
-    const scriptureKeys = ['BG', 'SB', 'CC'].filter((k) => allBookKeys.includes(k))
+    const CANONICAL_SCRIPTURES = ['BG', 'SB', 'DI', 'MADHYA', 'ANTYA', 'NOD', 'TLC', 'NOI', 'ISO', 'BS']
+    const scriptureKeys = CANONICAL_SCRIPTURES.filter((k) => allBookKeys.includes(k))
     onChange(scriptureKeys)
   }
 
@@ -396,6 +397,9 @@ export function SearchTab({ tabId }: { tabId: string }) {
 
   const bannerText = useMemo(() => {
     if (loading) return 'Searching…'
+    if (filters.bookCodes !== undefined && filters.bookCodes.length === 0) {
+      return '0 books selected — select books from the dropdown above to search'
+    }
     if (!result) return ''
     const parts: string[] = []
     if (filters.source === 'all' || filters.source === 'scripture') {
@@ -665,7 +669,11 @@ export function SearchTab({ tabId }: { tabId: string }) {
           (rawQuery ?? query).trim() &&
           result &&
           scriptureHits.length + result.notes.length + result.bookmarks.length + result.highlights.length === 0 && (
-            <p className="px-4 py-8 text-sm text-neutral-600 text-center">No results found.</p>
+            <p className="px-4 py-8 text-sm text-neutral-500 text-center">
+              {filters.bookCodes !== undefined && filters.bookCodes.length === 0
+                ? 'No books selected in the book filter. Select at least one book above to view results.'
+                : 'No results found.'}
+            </p>
           )}
 
         {!query.trim() && (

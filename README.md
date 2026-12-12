@@ -9,11 +9,11 @@ A fast, clutter-free, 100% offline desktop library and study application for the
 You do **not** need any programming or technical knowledge to install and use Prabhupāda Connect on your Windows computer. Everything (all 55+ books, letters, and Vaiṣṇava songs) is already packed inside a single setup file!
 
 ### Step 1: Download the Installer (1-Click Direct Download)
-👉 **[Click Here to Download `Prabhupada.Connect_0.2.2_x64-setup.exe` Directly (Windows 10 / 11)](https://github.com/itzabhinav01/prabhupada-connect-v3/releases/download/v0.2.2/Prabhupada.Connect_0.2.2_x64-setup.exe)**
+👉 **[Click Here to Download `Prabhupada.Connect_0.2.3_x64-setup.exe` Directly (Windows 10 / 11)](https://github.com/itzabhinav01/prabhupada-connect-v3/releases/download/v0.2.3/Prabhupada.Connect_0.2.3_x64-setup.exe)**
 *(Or view the [GitHub Releases Page](https://github.com/itzabhinav01/prabhupada-connect-v3/releases/latest)).*
 
 ### Step 2: Run the Setup File
-1. Open your **Downloads** folder and double-click **`Prabhupada Connect_0.2.2_x64-setup.exe`** (or download the portable **`prabhupadaconnectv3.exe`**).
+1. Open your **Downloads** folder and double-click **`Prabhupada Connect_0.2.3_x64-setup.exe`** (or download the portable **`prabhupadaconnectv3.exe`**).
 2. **Note if Windows shows a blue "Windows protected your PC" popup**:
    - This appears simply because the app is a free community release.
    - Click **"More info"** and then click **"Run anyway"**.
@@ -206,7 +206,7 @@ npm run build
 cd ../src-tauri
 cargo build --release --features tauri/custom-protocol
 ```
-To package the single-file Windows Setup Installer (`src-tauri/target/release/bundle/nsis/Prabhupada Connect_0.2.2_x64-setup.exe`), run:
+To package the single-file Windows Setup Installer (`src-tauri/target/release/bundle/nsis/Prabhupada Connect_0.2.3_x64-setup.exe`), run:
 ```bash
 scripts\tauri_build_release.bat
 ```

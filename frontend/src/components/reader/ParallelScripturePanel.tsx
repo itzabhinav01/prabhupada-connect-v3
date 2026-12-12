@@ -9,6 +9,7 @@ import { deriveNavigationTarget } from '../../utils/recordKey'
 import { splitPurportParagraphs } from './textUtils'
 import { classifyPurportParagraph, cleanDevanagari, formatQuotedVerse } from './purportFormatting'
 import { renderWithCitations } from './CitationLink'
+import { renderProseWithInlineSlokas } from '../study/HighlightedText'
 import type { VerseRecord } from '../../types/scripture'
 
 interface PurportInfo {
@@ -365,7 +366,7 @@ export function ParallelScripturePanel({
                         }
                         return (
                           <p key={pIdx} className="leading-relaxed">
-                            {renderWithCitations(p)}
+                            {renderProseWithInlineSlokas(p)}
                           </p>
                         )
                       })

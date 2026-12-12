@@ -12,6 +12,7 @@ interface InPageFindState {
   isOpen: boolean
   query: string
   currentIndex: number
+  matchCount: number
   /** "Aa" toggle — when on, matching is case-sensitive on the raw text
    * (IAST diacritic-insensitivity is a normalizing/folding step like
    * lowercasing, so match-case necessarily turns it off too, the same
@@ -24,6 +25,7 @@ interface InPageFindState {
   close: () => void
   setQuery: (query: string) => void
   setCurrentIndex: (index: number) => void
+  setMatchCount: (count: number) => void
   toggleMatchCase: () => void
   toggleWholeWord: () => void
 }
@@ -32,13 +34,15 @@ export const useInPageFindStore = create<InPageFindState>((set) => ({
   isOpen: false,
   query: '',
   currentIndex: 0,
+  matchCount: 0,
   matchCase: false,
   wholeWord: false,
 
   open: () => set({ isOpen: true }),
-  close: () => set({ isOpen: false, query: '', currentIndex: 0 }),
-  setQuery: (query) => set({ query, currentIndex: 0 }),
+  close: () => set({ isOpen: false, query: '', currentIndex: 0, matchCount: 0 }),
+  setQuery: (query) => set({ query, currentIndex: 0, matchCount: 0 }),
   setCurrentIndex: (currentIndex) => set({ currentIndex }),
-  toggleMatchCase: () => set((s) => ({ matchCase: !s.matchCase, currentIndex: 0 })),
-  toggleWholeWord: () => set((s) => ({ wholeWord: !s.wholeWord, currentIndex: 0 })),
+  setMatchCount: (matchCount) => set({ matchCount }),
+  toggleMatchCase: () => set((s) => ({ matchCase: !s.matchCase, currentIndex: 0, matchCount: 0 })),
+  toggleWholeWord: () => set((s) => ({ wholeWord: !s.wholeWord, currentIndex: 0, matchCount: 0 })),
 }))

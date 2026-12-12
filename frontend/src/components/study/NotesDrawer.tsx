@@ -134,10 +134,30 @@ export function NotesDrawer({ target, onClose }: { target: NotesDrawerTarget; on
     setSaveState('idle')
     setLoaded(true)
     return () => {
-      if (saveTimer.current) window.clearTimeout(saveTimer.current)
+      if (saveTimer.current) {
+        window.clearTimeout(saveTimer.current)
+        if (editor) {
+          persist(JSON.stringify(editor.getJSON()), editor.getText(), titleRef.current || null)
+        }
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor])
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (atRefOpen) {
+          setAtRefOpen(false)
+          return
+        }
+        e.stopPropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose, atRefOpen])
 
   const handleJump = () => {
     if (!verseId) return

@@ -231,6 +231,17 @@
   display: inline-flex;
 }
 
+/* Inline ślokas / Sanskrit passages embedded within purport prose paragraphs */
+.inline-sloka {
+  font-style: italic;
+  font-family: var(--font-family-scripture, inherit);
+}
+
+.inline-sloka button {
+  font-style: normal;
+  display: inline-flex;
+}
+
 /* Dialogue turns ("Reporter: ...", "Śrīla Prabhupāda.", "Dr. Singh."). */
 .speaker-name {
   font-weight: 700;
@@ -264,12 +275,15 @@
  * ::highlight() rules apply to Range objects registered in JS without any
  * DOM mutation (see useHighlightFindMatches.ts). */
 ::highlight(inpage-find) {
-  background-color: color-mix(in srgb, var(--accent-color) 35%, transparent);
-  color: var(--text-primary);
+  background-color: rgba(245, 158, 11, 0.38);
+  color: inherit;
 }
 ::highlight(inpage-find-active) {
-  background-color: var(--accent-color);
-  color: var(--t-950);
+  background-color: #f59e0b;
+  color: #000000;
+  text-decoration: underline;
+  text-decoration-color: #78350f;
+  text-decoration-thickness: 2px;
 }
 
 /* A chapter/section subheading embedded in purport/narrative prose (e.g. "JSD 5.3: Making Friends with the Mind"). */
