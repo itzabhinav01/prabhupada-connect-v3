@@ -21,6 +21,7 @@
 //! visibly freeze the whole app. Each rule is compiled against whichever
 //! engine it actually needs, picked automatically from the pattern text.
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 enum CompiledPattern {
@@ -209,9 +210,9 @@ static STRAY_SPACE_BEFORE_PUNCT: LazyLock<CompiledPattern> =
 static STRAY_SPACE_BEFORE_PERIOD: LazyLock<CompiledPattern> =
     LazyLock::new(|| compile_pattern(&format!(r"({WORD_CHAR_CLASS})[ ]+\.(?!\.)[ \t]*"), false));
 
-fn replace_all(compiled: &CompiledPattern, text: &str, replacement: &str) -> String {
+fn replace_all<'a>(compiled: &CompiledPattern, text: &'a str, replacement: &str) -> Cow<'a, str> {
     match compiled {
-        CompiledPattern::Fast(re) => re.replace_all(text, replacement).into_owned(),
+        CompiledPattern::Fast(re) => re.replace_all(text, replacement),
         // `fancy_regex::Regex::replace_all` panics on a backtracking failure
         // (e.g. `RuntimeError::BacktrackLimitExceeded`), and that panic
         // crosses an `extern "C"` FFI boundary further up the call stack (the
@@ -219,8 +220,18 @@ fn replace_all(compiled: &CompiledPattern, text: &str, replacement: &str) -> Str
         // unwinding. So this must never panic: fall back to the untouched
         // text instead.
         CompiledPattern::Fancy(re) => match re.try_replacen(text, 0, replacement) {
-            Ok(result) => result.into_owned(),
-            Err(_) => text.to_string(),
+            Ok(result) => result,
+            Err(_) => Cow::Borrowed(text),
+        },
+    }
+}
+
+fn apply_rule<'a>(text: Cow<'a, str>, compiled: &CompiledPattern, replacement: &str) -> Cow<'a, str> {
+    match text {
+        Cow::Borrowed(s) => replace_all(compiled, s, replacement),
+        Cow::Owned(s) => match replace_all(compiled, &s, replacement) {
+            Cow::Borrowed(_) => Cow::Owned(s),
+            Cow::Owned(next) => Cow::Owned(next),
         },
     }
 }
@@ -235,24 +246,32 @@ pub fn heal(text: &str) -> String {
         return text.to_string();
     }
 
-    let mut healed = replace_all(&HYPHEN_WRAP, text, "$1$2");
+    let mut healed = if text.contains('\n') {
+        replace_all(&HYPHEN_WRAP, text, "$1$2")
+    } else {
+        Cow::Borrowed(text)
+    };
 
     for (rule, re) in DICTIONARY_RULES.iter().zip(DICTIONARY_COMPILED.iter()) {
-        healed = replace_all(re, &healed, rule.replacement);
+        healed = apply_rule(healed, re, rule.replacement);
     }
 
-    healed = replace_all(&TRAILING_M_SPLIT, &healed, "${1}m");
+    healed = apply_rule(healed, &TRAILING_M_SPLIT, "${1}m");
 
-    healed = replace_all(&CONTRACTION_NEWLINE, &healed, "$1$2$3");
-    healed = replace_all(&CONTRACTION_SPACE, &healed, "$1$2$3");
+    if healed.contains('\n') {
+        healed = apply_rule(healed, &CONTRACTION_NEWLINE, "$1$2$3");
+    }
+    healed = apply_rule(healed, &CONTRACTION_SPACE, "$1$2$3");
 
-    healed = replace_all(&LINEWRAP_BEFORE_PUNCT, &healed, "$1$2 ");
-    healed = replace_all(&LINEWRAP_BEFORE_PERIOD, &healed, "$1. ");
+    if healed.contains('\n') {
+        healed = apply_rule(healed, &LINEWRAP_BEFORE_PUNCT, "$1$2 ");
+        healed = apply_rule(healed, &LINEWRAP_BEFORE_PERIOD, "$1. ");
+    }
 
-    healed = replace_all(&STRAY_SPACE_BEFORE_PUNCT, &healed, "$1$2 ");
-    healed = replace_all(&STRAY_SPACE_BEFORE_PERIOD, &healed, "$1. ");
+    healed = apply_rule(healed, &STRAY_SPACE_BEFORE_PUNCT, "$1$2 ");
+    healed = apply_rule(healed, &STRAY_SPACE_BEFORE_PERIOD, "$1. ");
 
-    healed
+    healed.into_owned()
 }
 
 /// Convenience wrapper for `Option<String>` fields straight off a DB row.

@@ -6,7 +6,13 @@ import { READING_WIDTH_PX, useReaderStore } from '../../stores/useReaderStore'
 import type { VerseRecord } from '../../types/scripture'
 import { VerseView } from './VerseView'
 
-export function FocusReader({ records }: { records: VerseRecord[] }) {
+export function FocusReader({
+  records,
+  citationCounts,
+}: {
+  records: VerseRecord[]
+  citationCounts?: Record<string, number>
+}) {
   const containerRef = useRef<HTMLDivElement>(null)
   const readingWidth = useReaderStore((s) => s.readingWidth)
   const activeVerseId = useNavigationStore((s) => s.activeVerseId)
@@ -31,7 +37,7 @@ export function FocusReader({ records }: { records: VerseRecord[] }) {
       className="flex-1 min-w-0 flex flex-col items-center overflow-y-auto overflow-x-hidden scrollbar-thin px-6 py-8"
     >
       <div className="w-full flex flex-col" style={{ maxWidth: READING_WIDTH_PX[readingWidth] }}>
-        <VerseView record={record} />
+        <VerseView record={record} quotedInCount={citationCounts?.[record.recordKey] ?? 0} />
 
         <div className="flex items-center justify-between mt-6">
           <button

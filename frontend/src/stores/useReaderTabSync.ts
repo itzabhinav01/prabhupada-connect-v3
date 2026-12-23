@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 import { getBookToc } from '../services/api'
-import { useNavigationStore } from './useNavigationStore'
+import { isNavigatingTo, useNavigationStore } from './useNavigationStore'
 import { useTabStore, type ReaderTabPayload } from './useTabStore'
 
 /**
@@ -56,16 +56,18 @@ export function useReaderTabSync() {
       const alreadyOnBook = useNavigationStore.getState().selectedBook?.bookKey === payload.bookKey
       const currentChapterKey = useNavigationStore.getState().selectedChapter?.chapterKey
 
-      if (!alreadyOnBook) {
-        await selectBook(book, payload.chapterKey ?? undefined)
-      } else if (payload.chapterKey && currentChapterKey !== payload.chapterKey) {
-        let toc = useNavigationStore.getState().toc
-        if (toc.length === 0) {
-          toc = await getBookToc(payload.bookKey).catch(() => [])
-          useNavigationStore.setState({ toc })
+      if (!isNavigatingTo(payload.bookKey, payload.chapterKey ?? undefined)) {
+        if (!alreadyOnBook) {
+          await selectBook(book, payload.chapterKey ?? undefined)
+        } else if (payload.chapterKey && currentChapterKey !== payload.chapterKey) {
+          let toc = useNavigationStore.getState().toc
+          if (toc.length === 0) {
+            toc = await getBookToc(payload.bookKey).catch(() => [])
+            useNavigationStore.setState({ toc })
+          }
+          const chapter = toc.find((c) => c.chapterKey === payload.chapterKey)
+          if (chapter) await selectChapter(chapter)
         }
-        const chapter = toc.find((c) => c.chapterKey === payload.chapterKey)
-        if (chapter) await selectChapter(chapter)
       }
 
       if (payload.verseId) {

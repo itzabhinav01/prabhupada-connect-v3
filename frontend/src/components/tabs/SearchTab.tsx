@@ -2,7 +2,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Bookmark, ChevronDown, Highlighter, Loader2, Search, StickyNote, X, Zap } from 'lucide-react'
 
 import { searchCorpus, searchImportedBooks, unifiedSearch } from '../../services/api'
-import { resolveDirectReference, type SearchFilters, type SearchScope, type SearchSort, type SearchSource } from '../../services/directReference'
+import {
+  getDirectReferenceSuggestions,
+  resolveDirectReference,
+  type ReferenceSuggestion,
+  type SearchFilters,
+  type SearchScope,
+  type SearchSort,
+  type SearchSource,
+} from '../../services/directReference'
 import { AdvancedSearchModal } from '../search/AdvancedSearchModal'
 import { useDirectReferenceAutocomplete } from '../search/useDirectReferenceAutocomplete'
 import { useNavigationStore } from '../../stores/useNavigationStore'
@@ -261,9 +269,17 @@ export function SearchTab({ tabId }: { tabId: string }) {
   const [rawQuery, setRawQuery] = useState<string | null>(null)
   const [advancedBookKeys, setAdvancedBookKeys] = useState<string[]>([])
   const debounceRef = useRef<number | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const lastAdvancedToken = useRef(advancedSearchToken)
 
-  const { active: refMode, suggestions: refSuggestions } = useDirectReferenceAutocomplete(query)
+  const {
+    active: refMode,
+    suggestions: refSuggestions,
+    loading: refLoading,
+    selectedIndex: refSelectedIndex,
+    setSelectedIndex: setRefSelectedIndex,
+  } = useDirectReferenceAutocomplete(query)
+  const [refNotFound, setRefNotFound] = useState(false)
 
   useEffect(() => {
     if (books.length === 0) void loadBooks()
@@ -434,13 +450,43 @@ export function SearchTab({ tabId }: { tabId: string }) {
     }
   }
 
+  const activateRefSuggestion = (s: ReferenceSuggestion) => {
+    if (s.recordKey) {
+      const target = deriveNavigationTarget(s.recordKey)
+      if (target) {
+        void openReaderForVerse(target.bookKey, target.chapterKey, s.recordKey, {
+          newTab: true,
+          titleSuffix: s.displayText,
+        })
+      }
+      setRefNotFound(false)
+    } else {
+      setQuery(s.queryToComplete)
+      setRawQuery(null)
+      setRefNotFound(false)
+      requestAnimationFrame(() => inputRef.current?.focus())
+    }
+  }
+
   const handleReferenceEnter = async () => {
     const hit = await resolveDirectReference(query)
     if (hit) {
-      void openReaderForVerse(hit.bookKey, deriveNavigationTarget(hit.recordKey)?.chapterKey ?? '', hit.recordKey, {
-        newTab: true,
-        titleSuffix: hit.reference ?? hit.recordKey,
-      })
+      const target = deriveNavigationTarget(hit.recordKey)
+      if (target) {
+        void openReaderForVerse(target.bookKey, target.chapterKey, hit.recordKey, {
+          newTab: true,
+          titleSuffix: hit.reference ?? hit.recordKey,
+        })
+      }
+      setRefNotFound(false)
+      return
+    }
+    const list = refLoading ? await getDirectReferenceSuggestions(query, 20).catch(() => []) : refSuggestions
+    const chosen = list[Math.min(refSelectedIndex, Math.max(0, list.length - 1))]
+    if (chosen) {
+      activateRefSuggestion(chosen)
+    } else {
+      setRefNotFound(true)
     }
   }
 
@@ -451,13 +497,25 @@ export function SearchTab({ tabId }: { tabId: string }) {
           <Search size={16} className="text-neutral-500 shrink-0" />
           <div className="relative flex-1">
             <input
+              ref={inputRef}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value)
                 setRawQuery(null)
+                setRefNotFound(false)
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && refMode) void handleReferenceEnter()
+                if (!refMode) return
+                if (e.key === 'ArrowDown' && refSuggestions.length > 0) {
+                  e.preventDefault()
+                  setRefSelectedIndex((i) => Math.min(refSuggestions.length - 1, i + 1))
+                } else if (e.key === 'ArrowUp' && refSuggestions.length > 0) {
+                  e.preventDefault()
+                  setRefSelectedIndex((i) => Math.max(0, i - 1))
+                } else if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void handleReferenceEnter()
+                }
               }}
               placeholder='Search the corpus… try "supreme lord", kṛṣṇa, or @BG 2.20'
               className="w-full bg-transparent text-neutral-100 placeholder:text-neutral-600 focus:outline-none text-sm"
@@ -468,31 +526,26 @@ export function SearchTab({ tabId }: { tabId: string }) {
                 Advanced query active — <code className="text-neutral-500">{rawQuery}</code>
               </div>
             )}
-            {refMode && refSuggestions.length > 0 && (
+            {refMode && (refSuggestions.length > 0 || refNotFound) && (
               <div className="absolute top-full left-0 mt-1 w-96 max-h-72 overflow-y-auto scrollbar-thin bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl z-30 py-1">
                 {refSuggestions.map((s, i) => (
                   <button
                     key={i}
                     type="button"
-                    onClick={() => {
-                      if (s.recordKey) {
-                        const target = deriveNavigationTarget(s.recordKey)
-                        if (target) {
-                          void openReaderForVerse(target.bookKey, target.chapterKey, s.recordKey, {
-                            newTab: true,
-                            titleSuffix: s.displayText,
-                          })
-                        }
-                      } else {
-                        setQuery(s.queryToComplete)
-                      }
-                    }}
-                    className="w-full text-left px-3 py-2 text-sm hover:bg-neutral-800"
+                    onClick={() => activateRefSuggestion(s)}
+                    className={`w-full text-left px-3 py-2 text-sm transition-colors ${
+                      i === refSelectedIndex ? 'bg-neutral-800 border-l-2 border-amber-500' : 'hover:bg-neutral-800/70'
+                    }`}
                   >
-                    <div className="text-neutral-200">{s.displayText}</div>
+                    <div className={i === refSelectedIndex ? 'text-amber-300 font-medium' : 'text-neutral-200'}>
+                      {s.displayText}
+                    </div>
                     <div className="text-xs text-neutral-500">{s.subText}</div>
                   </button>
                 ))}
+                {refSuggestions.length === 0 && refNotFound && (
+                  <div className="px-3 py-2 text-xs text-neutral-500">No matching verse found</div>
+                )}
               </div>
             )}
           </div>

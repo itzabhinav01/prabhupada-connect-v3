@@ -32,7 +32,7 @@ import {
 } from 'lucide-react'
 
 import * as api from '../../services/api'
-import { useStudyStore } from '../../stores/useStudyStore'
+import { useStudyStore, isStudyKeyCovered } from '../../stores/useStudyStore'
 import { useReaderStore } from '../../stores/useReaderStore'
 import { useTabStore } from '../../stores/useTabStore'
 import { useOpenReaderForVerse } from '../tabs/useOpenReaderForVerse'
@@ -50,48 +50,33 @@ export function VerseNotesPanel({
   onHeightChange?: () => void
 }) {
   const notes = useStudyStore((s) => s.notesByVerse[verseId]) ?? []
+  const storeBacklinks = useStudyStore((s) => s.backlinksByVerse[verseId])
+  const hasBatchBacklinks = useStudyStore((s) => s.loadedStudyKeys.has(verseId))
   const loadNotesForVerse = useStudyStore((s) => s.loadNotesForVerse)
-  const createNote = useStudyStore((s) => s.createNote)
-  const updateNote = useStudyStore((s) => s.updateNote)
   const deleteNote = useStudyStore((s) => s.deleteNote)
   const openReaderForVerse = useOpenReaderForVerse()
   const openUtilityTab = useTabStore((s) => s.openUtilityTab)
   const showBacklinks = useReaderStore((s) => s.showBacklinks)
 
-  const [backlinks, setBacklinks] = useState<api.NoteBacklink[]>([])
+  const [fallbackBacklinks, setFallbackBacklinks] = useState<api.NoteBacklink[]>([])
   const [backlinksOpen, setBacklinksOpen] = useState(true)
   const [loadingBacklinks, setLoadingBacklinks] = useState(false)
 
-  const [editing, setEditing] = useState(false)
-  const [editingId, setEditingId] = useState<number | null>(null)
-  const [title, setTitle] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [hasContent, setHasContent] = useState(false)
-
-  // Popover dialog states
-  const [tableDialogOpen, setTableDialogOpen] = useState(false)
-  const [tableRows, setTableRows] = useState(3)
-  const [tableCols, setTableCols] = useState(3)
-  const [tableWithHeader, setTableWithHeader] = useState(true)
-  const [hoveredRow, setHoveredRow] = useState(0)
-  const [hoveredCol, setHoveredCol] = useState(0)
-
-  const [linkDialogOpen, setLinkDialogOpen] = useState(false)
-  const [linkText, setLinkText] = useState('')
-  const [linkUrl, setLinkUrl] = useState('')
-
-  const [atDialogOpen, setAtDialogOpen] = useState(false)
-  const [atRefInput, setAtRefInput] = useState('')
-
-  const editorRef = useRef<HTMLDivElement>(null)
+  const [editingState, setEditingState] = useState<{ open: boolean; note: Note | null }>({
+    open: false,
+    note: null,
+  })
 
   useEffect(() => {
-    setEditing(false)
-    setEditingId(null)
+    setEditingState({ open: false, note: null })
+    if (isStudyKeyCovered(verseId)) {
+      setLoadingBacklinks(false)
+      return
+    }
     void loadNotesForVerse(verseId)
 
     if (!showBacklinks) {
-      setBacklinks([])
+      setFallbackBacklinks([])
       setLoadingBacklinks(false)
       return
     }
@@ -102,13 +87,13 @@ export function VerseNotesPanel({
       .getBacklinksForVerse(verseId, reference)
       .then((data) => {
         if (isMounted) {
-          setBacklinks(data)
+          setFallbackBacklinks(data)
           setLoadingBacklinks(false)
         }
       })
       .catch(() => {
         if (isMounted) {
-          setBacklinks([])
+          setFallbackBacklinks([])
           setLoadingBacklinks(false)
         }
       })
@@ -117,9 +102,11 @@ export function VerseNotesPanel({
     }
   }, [verseId, reference, showBacklinks, loadNotesForVerse])
 
+  const backlinks = !showBacklinks ? [] : hasBatchBacklinks ? (storeBacklinks ?? []) : fallbackBacklinks
+
   useEffect(() => {
     onHeightChange?.()
-  }, [backlinks.length, backlinksOpen, editing, notes.length, onHeightChange])
+  }, [backlinks.length, backlinksOpen, editingState.open, notes.length, onHeightChange])
 
   const openSourceVerse = (sourceVerseId: string) => {
     const target = deriveNavigationTarget(sourceVerseId)
@@ -132,79 +119,16 @@ export function VerseNotesPanel({
     openUtilityTab('notes', 'Notes')
   }
 
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
-      }),
-      Underline,
-      Highlight.configure({ multicolor: true }),
-      Link.configure({
-        openOnClick: false,
-        HTMLAttributes: {
-          class: 'text-amber-400 underline underline-offset-2 hover:text-amber-300',
-        },
-      }),
-      Table.configure({
-        resizable: true,
-      }),
-      TableRow,
-      TableHeader,
-      TableCell,
-    ],
-    content: '',
-    onUpdate: ({ editor }) => setHasContent(!!editor.getText().trim()),
-  })
-
   const startEditing = (note: Note | null) => {
-    setEditingId(note?.id ?? null)
-    setTitle(note?.title ?? '')
-    if (editor) {
-      if (note?.contentJson) {
-        try {
-          editor.commands.setContent(JSON.parse(note.contentJson))
-        } catch {
-          editor.commands.setContent(note.contentText ?? '')
-        }
-      } else {
-        editor.commands.setContent(note?.contentText ?? '')
-      }
-    }
-    setHasContent(!!note?.contentText.trim())
-    setEditing(true)
-  }
-
-  const cancelEditing = () => {
-    setEditing(false)
-    setEditingId(null)
-    editor?.commands.clearContent()
-    setTitle('')
-    setHasContent(false)
-    setTableDialogOpen(false)
-    setLinkDialogOpen(false)
-    setAtDialogOpen(false)
-  }
-
-  const handleSave = async () => {
-    if (!editor) return
-    setSaving(true)
-    const contentJson = JSON.stringify(editor.getJSON())
-    const contentText = editor.getText()
-    const trimmedTitle = title.trim() || null
-    if (editingId != null) {
-      await updateNote(editingId, contentJson, contentText, trimmedTitle)
-    } else {
-      await createNote(verseId, contentJson, contentText, trimmedTitle)
-    }
-    setSaving(false)
-    setEditing(false)
-    setEditingId(null)
+    setEditingState({ open: true, note })
   }
 
   const handleDelete = async (id: number) => {
     if (window.confirm('Are you sure you want to delete this realization?')) {
       await deleteNote(id)
-      if (editingId === id) cancelEditing()
+      if (editingState.open && editingState.note?.id === id) {
+        setEditingState({ open: false, note: null })
+      }
     }
   }
 
@@ -219,54 +143,6 @@ export function VerseNotesPanel({
     URL.revokeObjectURL(url)
   }
 
-  const handleExportDraft = () => {
-    if (!editor) return
-    const text = `# Realization on ${verseId}\n${title ? `## ${title}\n\n` : ''}*Draft exported on ${new Date().toLocaleDateString()}*\n\n---\n\n${editor.getText()}`
-    const blob = new Blob([text], { type: 'text/markdown' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${verseId}-realization-draft.md`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  const insertCustomTable = (rows: number, cols: number, withHeader: boolean) => {
-    if (!editor) return
-    editor.chain().focus().insertTable({ rows, cols, withHeaderRow: withHeader }).run()
-    setTableDialogOpen(false)
-  }
-
-  const openLinkDialog = () => {
-    if (!editor) return
-    const { from, to } = editor.state.selection
-    const selectedText = editor.state.doc.textBetween(from, to, ' ')
-    setLinkText(selectedText)
-    setLinkUrl('')
-    setLinkDialogOpen(true)
-    setTableDialogOpen(false)
-    setAtDialogOpen(false)
-  }
-
-  const insertCustomLink = () => {
-    if (!editor || !linkUrl.trim()) return
-    const url = linkUrl.trim().startsWith('http') ? linkUrl.trim() : `https://${linkUrl.trim()}`
-    if (linkText.trim()) {
-      editor.chain().focus().insertContent(`<a href="${url}">${linkText.trim()}</a> `).run()
-    } else {
-      editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
-    }
-    setLinkDialogOpen(false)
-  }
-
-  const insertAtReference = () => {
-    if (!editor || !atRefInput.trim()) return
-    const clean = atRefInput.trim().replace(/^@/, '')
-    editor.chain().focus().insertContent(`@${clean} `).run()
-    setAtDialogOpen(false)
-    setAtRefInput('')
-  }
-
   return (
     <div className="mt-5 border-t border-neutral-800/50 pt-3.5">
       {/* Header */}
@@ -279,7 +155,7 @@ export function VerseNotesPanel({
             {notes.length}
           </span>
         </div>
-        {!editing && (
+        {!editingState.open && (
           <button
             type="button"
             onClick={() => startEditing(null)}
@@ -291,7 +167,7 @@ export function VerseNotesPanel({
       </div>
 
       {/* Saved Realizations List */}
-      {!editing && notes.length > 0 && (
+      {!editingState.open && notes.length > 0 && (
         <div className="flex flex-col gap-2.5 my-2.5">
           {notes.map((note) => (
             <article
@@ -354,8 +230,254 @@ export function VerseNotesPanel({
         </div>
       )}
 
-      {/* Edit / New Realization Form */}
-      {editing && (
+      {/* Edit / New Realization Form (TipTap mounted only while editing) */}
+      {editingState.open && (
+        <VerseNoteEditor
+          verseId={verseId}
+          initialNote={editingState.note}
+          onClose={() => setEditingState({ open: false, note: null })}
+        />
+      )}
+
+      {/* Bidirectional Link Matrix / Backlinks Section (controlled by Settings -> showBacklinks, default OFF) */}
+      {showBacklinks && (
+        <div className="mt-5 border-t border-neutral-800/60 pt-3.5">
+          <button
+            type="button"
+            onClick={() => setBacklinksOpen(!backlinksOpen)}
+            className="flex items-center justify-between w-full text-left py-1 px-1.5 rounded-lg hover:bg-neutral-900/60 transition-colors group cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <GitFork size={13} className="text-amber-400 group-hover:text-amber-300 transition-colors" />
+              <span className="text-[11px] font-bold tracking-widest uppercase text-amber-500/90 group-hover:text-amber-400 transition-colors">
+                Notes Referencing This Verse
+              </span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700/60">
+                {backlinks.length}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-neutral-500 group-hover:text-neutral-300 transition-colors">
+              <span className="text-[11px]">{backlinksOpen ? 'Hide' : 'Show'}</span>
+              {backlinksOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </div>
+          </button>
+
+          {backlinksOpen && (
+            <div className="mt-2.5 space-y-2.5">
+              {loadingBacklinks ? (
+                <div className="rounded-lg border border-neutral-800/60 bg-neutral-900/20 p-3 text-center text-xs text-neutral-500">
+                  Scanning notes for backlinks…
+                </div>
+              ) : backlinks.length === 0 ? (
+                <div className="rounded-lg border border-neutral-800/40 bg-neutral-900/20 p-3 text-center">
+                  <p className="text-xs text-neutral-400 italic mb-1">
+                    No other notes reference this verse yet.
+                  </p>
+                  <p className="text-[11px] text-neutral-500">
+                    Mention this verse anywhere using <span className="text-amber-400/90 font-mono">@{reference || verseId}</span> or <span className="text-amber-400/90 font-mono">[[{reference || verseId}]]</span> to see bidirectional connections here.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5">
+                  {backlinks.map((b) => (
+                    <article
+                      key={b.id}
+                      className="rounded-lg bg-neutral-900/60 border border-neutral-800/80 p-3 hover:border-amber-500/40 transition-all shadow-sm group"
+                    >
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-neutral-800/60">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {b.sourceVerseId ? (
+                            <button
+                              type="button"
+                              onClick={() => openSourceVerse(b.sourceVerseId!)}
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                              title={`Jump to source verse ${b.sourceVerseId}`}
+                            >
+                              <ExternalLink size={10} /> Note on {b.sourceVerseId}
+                            </button>
+                          ) : (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700/60">
+                              Standalone Note
+                            </span>
+                          )}
+                          <h5 className="text-xs font-semibold text-neutral-200 truncate">
+                            {b.sourceTitle || 'Untitled Realization'}
+                          </h5>
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px] text-neutral-500 shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-neutral-950 text-neutral-400 border border-neutral-800 font-mono text-[9px] uppercase">
+                            {b.linkType}
+                          </span>
+                          <span>
+                            {new Date(b.updatedAt).toLocaleDateString(undefined, {
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={openInNotesTab}
+                            className="text-amber-500/80 hover:text-amber-400 transition-colors ml-1 cursor-pointer"
+                            title="Open in Notes Tab"
+                          >
+                            <ExternalLink size={12} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="text-xs text-neutral-300 leading-relaxed pl-2 border-l-2 border-amber-500/30">
+                        <NoteContentRenderer content={b.excerpt} />
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function getInitialNoteContent(note: Note | null) {
+  if (!note) return ''
+  if (note.contentJson) {
+    try {
+      return JSON.parse(note.contentJson)
+    } catch {
+      return note.contentText ?? ''
+    }
+  }
+  return note.contentText ?? ''
+}
+
+function VerseNoteEditor({
+  verseId,
+  initialNote,
+  onClose,
+}: {
+  verseId: string
+  initialNote: Note | null
+  onClose: () => void
+}) {
+  const createNote = useStudyStore((s) => s.createNote)
+  const updateNote = useStudyStore((s) => s.updateNote)
+  const editingId = initialNote?.id ?? null
+
+  const [title, setTitle] = useState(initialNote?.title ?? '')
+  const [saving, setSaving] = useState(false)
+  const [hasContent, setHasContent] = useState(!!initialNote?.contentText.trim())
+
+  const [tableDialogOpen, setTableDialogOpen] = useState(false)
+  const [tableRows, setTableRows] = useState(3)
+  const [tableCols, setTableCols] = useState(3)
+  const [tableWithHeader, setTableWithHeader] = useState(true)
+  const [hoveredRow, setHoveredRow] = useState(0)
+  const [hoveredCol, setHoveredCol] = useState(0)
+
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false)
+  const [linkText, setLinkText] = useState('')
+  const [linkUrl, setLinkUrl] = useState('')
+
+  const [atDialogOpen, setAtDialogOpen] = useState(false)
+  const [atRefInput, setAtRefInput] = useState('')
+
+  const editorRef = useRef<HTMLDivElement>(null)
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+      }),
+      Underline,
+      Highlight.configure({ multicolor: true }),
+      Link.configure({
+        openOnClick: false,
+        HTMLAttributes: {
+          class: 'text-amber-400 underline underline-offset-2 hover:text-amber-300',
+        },
+      }),
+      Table.configure({
+        resizable: true,
+      }),
+      TableRow,
+      TableHeader,
+      TableCell,
+    ],
+    content: getInitialNoteContent(initialNote),
+    onUpdate: ({ editor }) => setHasContent(!!editor.getText().trim()),
+  })
+
+  const cancelEditing = () => {
+    editor?.commands.clearContent()
+    onClose()
+  }
+
+  const handleSave = async () => {
+    if (!editor) return
+    setSaving(true)
+    const contentJson = JSON.stringify(editor.getJSON())
+    const contentText = editor.getText()
+    const trimmedTitle = title.trim() || null
+    if (editingId != null) {
+      await updateNote(editingId, contentJson, contentText, trimmedTitle)
+    } else {
+      await createNote(verseId, contentJson, contentText, trimmedTitle)
+    }
+    setSaving(false)
+    onClose()
+  }
+
+  const handleExportDraft = () => {
+    if (!editor) return
+    const text = `# Realization on ${verseId}\n${title ? `## ${title}\n\n` : ''}*Draft exported on ${new Date().toLocaleDateString()}*\n\n---\n\n${editor.getText()}`
+    const blob = new Blob([text], { type: 'text/markdown' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${verseId}-realization-draft.md`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const insertCustomTable = (rows: number, cols: number, withHeader: boolean) => {
+    if (!editor) return
+    editor.chain().focus().insertTable({ rows, cols, withHeaderRow: withHeader }).run()
+    setTableDialogOpen(false)
+  }
+
+  const openLinkDialog = () => {
+    if (!editor) return
+    const { from, to } = editor.state.selection
+    const selectedText = editor.state.doc.textBetween(from, to, ' ')
+    setLinkText(selectedText)
+    setLinkUrl('')
+    setLinkDialogOpen(true)
+    setTableDialogOpen(false)
+    setAtDialogOpen(false)
+  }
+
+  const insertCustomLink = () => {
+    if (!editor || !linkUrl.trim()) return
+    const url = linkUrl.trim().startsWith('http') ? linkUrl.trim() : `https://${linkUrl.trim()}`
+    if (linkText.trim()) {
+      editor.chain().focus().insertContent(`<a href="${url}">${linkText.trim()}</a> `).run()
+    } else {
+      editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+    }
+    setLinkDialogOpen(false)
+  }
+
+  const insertAtReference = () => {
+    if (!editor || !atRefInput.trim()) return
+    const clean = atRefInput.trim().replace(/^@/, '')
+    editor.chain().focus().insertContent(`@${clean} `).run()
+    setAtDialogOpen(false)
+    setAtRefInput('')
+  }
+
+  return (
         <div
           ref={editorRef}
           className="rounded-xl border border-amber-500/40 bg-neutral-900 shadow-xl overflow-hidden relative"
@@ -828,105 +950,5 @@ export function VerseNotesPanel({
             </button>
           </div>
         </div>
-      )}
-
-      {/* Bidirectional Link Matrix / Backlinks Section (controlled by Settings -> showBacklinks, default OFF) */}
-      {showBacklinks && (
-        <div className="mt-5 border-t border-neutral-800/60 pt-3.5">
-          <button
-            type="button"
-            onClick={() => setBacklinksOpen(!backlinksOpen)}
-            className="flex items-center justify-between w-full text-left py-1 px-1.5 rounded-lg hover:bg-neutral-900/60 transition-colors group cursor-pointer"
-          >
-            <div className="flex items-center gap-2">
-              <GitFork size={13} className="text-amber-400 group-hover:text-amber-300 transition-colors" />
-              <span className="text-[11px] font-bold tracking-widest uppercase text-amber-500/90 group-hover:text-amber-400 transition-colors">
-                Notes Referencing This Verse
-              </span>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700/60">
-                {backlinks.length}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 text-neutral-500 group-hover:text-neutral-300 transition-colors">
-              <span className="text-[11px]">{backlinksOpen ? 'Hide' : 'Show'}</span>
-              {backlinksOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </div>
-          </button>
-
-          {backlinksOpen && (
-            <div className="mt-2.5 space-y-2.5">
-              {loadingBacklinks ? (
-                <div className="rounded-lg border border-neutral-800/60 bg-neutral-900/20 p-3 text-center text-xs text-neutral-500">
-                  Scanning notes for backlinks…
-                </div>
-              ) : backlinks.length === 0 ? (
-                <div className="rounded-lg border border-neutral-800/40 bg-neutral-900/20 p-3 text-center">
-                  <p className="text-xs text-neutral-400 italic mb-1">
-                    No other notes reference this verse yet.
-                  </p>
-                  <p className="text-[11px] text-neutral-500">
-                    Mention this verse anywhere using <span className="text-amber-400/90 font-mono">@{reference || verseId}</span> or <span className="text-amber-400/90 font-mono">[[{reference || verseId}]]</span> to see bidirectional connections here.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-2.5">
-                  {backlinks.map((b) => (
-                    <article
-                      key={b.id}
-                      className="rounded-lg bg-neutral-900/60 border border-neutral-800/80 p-3 hover:border-amber-500/40 transition-all shadow-sm group"
-                    >
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-neutral-800/60">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {b.sourceVerseId ? (
-                            <button
-                              type="button"
-                              onClick={() => openSourceVerse(b.sourceVerseId!)}
-                              className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors cursor-pointer"
-                              title={`Jump to source verse ${b.sourceVerseId}`}
-                            >
-                              <ExternalLink size={10} /> Note on {b.sourceVerseId}
-                            </button>
-                          ) : (
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700/60">
-                              Standalone Note
-                            </span>
-                          )}
-                          <h5 className="text-xs font-semibold text-neutral-200 truncate">
-                            {b.sourceTitle || 'Untitled Realization'}
-                          </h5>
-                        </div>
-                        <div className="flex items-center gap-2 text-[10px] text-neutral-500 shrink-0">
-                          <span className="px-1.5 py-0.5 rounded bg-neutral-950 text-neutral-400 border border-neutral-800 font-mono text-[9px] uppercase">
-                            {b.linkType}
-                          </span>
-                          <span>
-                            {new Date(b.updatedAt).toLocaleDateString(undefined, {
-                              month: 'short',
-                              day: 'numeric',
-                            })}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={openInNotesTab}
-                            className="text-amber-500/80 hover:text-amber-400 transition-colors ml-1 cursor-pointer"
-                            title="Open in Notes Tab"
-                          >
-                            <ExternalLink size={12} />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="text-xs text-neutral-300 leading-relaxed pl-2 border-l-2 border-amber-500/30">
-                        <NoteContentRenderer content={b.excerpt} />
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
   )
 }

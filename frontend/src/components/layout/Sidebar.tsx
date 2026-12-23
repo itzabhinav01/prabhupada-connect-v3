@@ -9,7 +9,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Folder, GripVertical, HelpCircle, Loader2, Search, Settings, X } from 'lucide-react'
 
@@ -227,23 +227,48 @@ function SidebarBookAndRefBox({
   onEnterBook: () => void
 }) {
   const [suggestions, setSuggestions] = useState<ReferenceSuggestion[]>([])
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false)
+  const [selectedIndex, setSelectedIndex] = useState(0)
+  const [notFoundMsg, setNotFoundMsg] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const reqSeqRef = useRef(0)
   const openReaderForVerse = useOpenReaderForVerse()
   const refMode = isReferenceQuery(text)
 
   useEffect(() => {
+    setNotFoundMsg(null)
+    const seq = ++reqSeqRef.current
     if (!refMode) {
       setSuggestions([])
+      setLoadingSuggestions(false)
+      setSelectedIndex(0)
       return
     }
+    setLoadingSuggestions(true)
     const timer = window.setTimeout(() => {
-      void getDirectReferenceSuggestions(text, 20).then(setSuggestions).catch(() => setSuggestions([]))
-    }, 80)
+      void getDirectReferenceSuggestions(text, 20)
+        .then((next) => {
+          if (seq !== reqSeqRef.current) return
+          setSuggestions(next)
+          setSelectedIndex(0)
+        })
+        .catch(() => {
+          if (seq !== reqSeqRef.current) return
+          setSuggestions([])
+          setSelectedIndex(0)
+        })
+        .finally(() => {
+          if (seq === reqSeqRef.current) setLoadingSuggestions(false)
+        })
+    }, 60)
     return () => window.clearTimeout(timer)
   }, [text, refMode])
 
   const jumpToSuggestion = (s: ReferenceSuggestion) => {
     if (!s.recordKey) {
       onTextChange(s.queryToComplete)
+      setNotFoundMsg(null)
+      requestAnimationFrame(() => inputRef.current?.focus())
       return
     }
     const target = deriveNavigationTarget(s.recordKey)
@@ -257,12 +282,24 @@ function SidebarBookAndRefBox({
     }
     onTextChange('')
     setSuggestions([])
+    setNotFoundMsg(null)
   }
 
   const handleKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       onTextChange('')
       setSuggestions([])
+      setNotFoundMsg(null)
+      return
+    }
+    if (refMode && e.key === 'ArrowDown' && suggestions.length > 0) {
+      e.preventDefault()
+      setSelectedIndex((i) => Math.min(suggestions.length - 1, i + 1))
+      return
+    }
+    if (refMode && e.key === 'ArrowUp' && suggestions.length > 0) {
+      e.preventDefault()
+      setSelectedIndex((i) => Math.max(0, i - 1))
       return
     }
     if (e.key !== 'Enter') return
@@ -281,8 +318,17 @@ function SidebarBookAndRefBox({
         }
         onTextChange('')
         setSuggestions([])
-      } else if (suggestions.length > 0) {
-        jumpToSuggestion(suggestions[0])
+        setNotFoundMsg(null)
+        return
+      }
+      const list = loadingSuggestions
+        ? await getDirectReferenceSuggestions(text, 20).catch(() => [])
+        : suggestions
+      const chosen = list[Math.min(selectedIndex, Math.max(0, list.length - 1))]
+      if (chosen) {
+        jumpToSuggestion(chosen)
+      } else {
+        setNotFoundMsg('No matching verse found')
       }
       return
     }
@@ -294,6 +340,7 @@ function SidebarBookAndRefBox({
       <div className="relative flex items-center">
         <Search size={13} className="absolute left-2.5 text-neutral-500 pointer-events-none" />
         <input
+          ref={inputRef}
           id={GLOBAL_SEARCH_INPUT_ID}
           value={text}
           onChange={(e) => onTextChange(e.target.value)}
@@ -308,6 +355,7 @@ function SidebarBookAndRefBox({
             onClick={() => {
               onTextChange('')
               setSuggestions([])
+              setNotFoundMsg(null)
             }}
             className="absolute right-2 text-neutral-500 hover:text-neutral-300 p-0.5 rounded"
             title="Clear"
@@ -316,19 +364,26 @@ function SidebarBookAndRefBox({
           </button>
         )}
       </div>
-      {refMode && suggestions.length > 0 && (
+      {refMode && (suggestions.length > 0 || notFoundMsg) && (
         <div className="absolute top-full left-3 right-3 mt-1 max-h-72 overflow-y-auto scrollbar-thin bg-neutral-900 border border-neutral-800 rounded-lg shadow-xl z-30 py-1">
           {suggestions.map((s, i) => (
             <button
               key={i}
               type="button"
               onClick={() => jumpToSuggestion(s)}
-              className="w-full text-left px-3 py-2 text-sm hover:bg-neutral-800"
+              className={`w-full text-left px-3 py-2 text-sm transition-colors ${
+                i === selectedIndex ? 'bg-neutral-800 border-l-2 border-amber-500' : 'hover:bg-neutral-800/70'
+              }`}
             >
-              <div className="text-neutral-200">{s.displayText}</div>
+              <div className={i === selectedIndex ? 'text-amber-300 font-medium' : 'text-neutral-200'}>
+                {s.displayText}
+              </div>
               <div className="text-xs text-neutral-500">{s.subText}</div>
             </button>
           ))}
+          {suggestions.length === 0 && notFoundMsg && (
+            <div className="px-3 py-2 text-xs text-neutral-500">{notFoundMsg}</div>
+          )}
         </div>
       )}
     </div>

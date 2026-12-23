@@ -4,17 +4,26 @@ import * as api from '../services/api'
 import { scheduleBackgroundSync } from '../services/supabaseSync'
 import type { Bookmark, Highlight, HistoryEntry, Note } from '../types/study'
 
+const inflightStudyKeys = new Set<string>()
+
+export function isStudyKeyCovered(verseId: string): boolean {
+  return useStudyStore.getState().loadedStudyKeys.has(verseId) || inflightStudyKeys.has(verseId)
+}
+
 interface StudyState {
   highlightsByVerse: Record<string, Highlight[]>
   allHighlights: Highlight[]
   /** Active (non-deleted) notes per verse — a verse can now have several,
    * or (if absent from this map) none loaded yet. */
   notesByVerse: Record<string, Note[]>
+  backlinksByVerse: Record<string, api.NoteBacklink[]>
+  loadedStudyKeys: Set<string>
   bookmarkedVerseIds: Set<string>
   bookmarks: Bookmark[]
   allNotes: Note[]
   history: HistoryEntry[]
 
+  loadChapterStudyData: (items: { recordKey: string; reference: string | null }[]) => Promise<void>
   loadHighlightsForVerse: (verseId: string) => Promise<Highlight[]>
   addHighlight: (
     verseId: string,
@@ -62,11 +71,45 @@ export const useStudyStore = create<StudyState>((set, get) => ({
   highlightsByVerse: {},
   allHighlights: [],
   notesByVerse: {},
+  backlinksByVerse: {},
+  loadedStudyKeys: new Set(),
   bookmarkedVerseIds: new Set(),
   bookmarks: [],
   customCollections: [],
   allNotes: [],
   history: [],
+
+  loadChapterStudyData: async (items) => {
+    if (items.length === 0) return
+    const loaded = get().loadedStudyKeys
+    const missing = items.filter((item) => !loaded.has(item.recordKey) && !inflightStudyKeys.has(item.recordKey))
+    if (missing.length === 0) return
+    for (const item of missing) inflightStudyKeys.add(item.recordKey)
+    try {
+      const data = await api.getChapterStudyData(missing.map((r) => [r.recordKey, r.reference ?? null]))
+      set((s) => {
+        const nextHighlights = { ...s.highlightsByVerse }
+        const nextNotes = { ...s.notesByVerse }
+        const nextBacklinks = { ...s.backlinksByVerse }
+        const nextLoaded = new Set(s.loadedStudyKeys)
+        for (const item of missing) {
+          const k = item.recordKey
+          nextHighlights[k] = data.highlightsByVerse[k] ?? []
+          nextNotes[k] = data.notesByVerse[k] ?? []
+          nextBacklinks[k] = data.backlinksByVerse[k] ?? []
+          nextLoaded.add(k)
+        }
+        return {
+          highlightsByVerse: nextHighlights,
+          notesByVerse: nextNotes,
+          backlinksByVerse: nextBacklinks,
+          loadedStudyKeys: nextLoaded,
+        }
+      })
+    } finally {
+      for (const item of missing) inflightStudyKeys.delete(item.recordKey)
+    }
+  },
 
   hydrateCustomCollections: (collections: string[]) => {
     set({ customCollections: collections })

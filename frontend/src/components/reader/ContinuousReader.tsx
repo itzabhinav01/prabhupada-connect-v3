@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useNavigationStore } from '../../stores/useNavigationStore'
 import { READING_WIDTH_PX, useReaderStore } from '../../stores/useReaderStore'
@@ -23,10 +23,12 @@ function saveScrollTop(tabId: string | undefined, scrollKey: string, top: number
 
 export function ContinuousReader({
   records,
+  citationCounts,
   isActive = true,
   tabId,
 }: {
   records: VerseRecord[]
+  citationCounts?: Record<string, number>
   isActive?: boolean
   tabId?: string
 }) {
@@ -44,6 +46,33 @@ export function ContinuousReader({
   const restoredJumpTokenRef = useRef<number>(-1)
   const suppressScrollSyncRef = useRef(false)
   const wasActiveRef = useRef(isActive)
+
+  const targetIdx = activeVerseId ? records.findIndex((r) => r.recordKey === activeVerseId) : 0
+  const minRequiredCount = Math.min(records.length, Math.max(30, (targetIdx >= 0 ? targetIdx : 0) + 12))
+  const [streamState, setStreamState] = useState<{ records: VerseRecord[]; count: number }>({
+    records,
+    count: minRequiredCount,
+  })
+  const baseCount = streamState.records === records ? streamState.count : minRequiredCount
+  const renderedCount = records.length <= 40 ? records.length : Math.min(records.length, Math.max(baseCount, minRequiredCount))
+  const visibleRecords = renderedCount >= records.length ? records : records.slice(0, renderedCount)
+
+  // Incrementally stream large chapters (>40 verses) in batches of 40 per animation frame
+  // so initial paint stays instant while the full chapter becomes scrollable/searchable smoothly.
+  useEffect(() => {
+    if (!isActive || records.length <= 40) return
+    if (renderedCount >= records.length) return
+    const rafId = requestAnimationFrame(() => {
+      setStreamState((prev) => {
+        const start = prev.records === records ? Math.max(prev.count, minRequiredCount) : minRequiredCount
+        return {
+          records,
+          count: Math.min(records.length, start + 40),
+        }
+      })
+    })
+    return () => cancelAnimationFrame(rafId)
+  }, [isActive, records, renderedCount, minRequiredCount])
 
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     if (!isActive || suppressScrollSyncRef.current) return
@@ -206,7 +235,7 @@ export function ContinuousReader({
     })
 
     return () => observer.disconnect()
-  }, [records, setActiveVerse, isActive])
+  }, [records, renderedCount, setActiveVerse, isActive])
 
   return (
     <div
@@ -219,7 +248,7 @@ export function ContinuousReader({
         className="mx-auto px-6 py-8 flex flex-col gap-8"
         style={{ maxWidth: READING_WIDTH_PX[readingWidth] }}
       >
-        {records.map((record) => (
+        {visibleRecords.map((record) => (
           <div
             key={record.recordKey}
             data-verse-key={record.recordKey}
@@ -232,7 +261,7 @@ export function ContinuousReader({
             }}
             className="w-full"
           >
-            <VerseView record={record} />
+            <VerseView record={record} quotedInCount={citationCounts?.[record.recordKey] ?? 0} />
           </div>
         ))}
       </div>

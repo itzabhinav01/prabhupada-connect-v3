@@ -540,13 +540,15 @@ pub struct NoteBacklink {
     pub link_type: String,
 }
 
-/// Discovers notes across the user's research database that reference `verse_id` or `reference`,
-/// including `@mention` tags, `[[wikilinks]]`, and explicit verse citations.
-pub fn get_backlinks_for_verse(
-    conn: &Connection,
-    verse_id: &str,
-    reference: Option<&str>,
-) -> rusqlite::Result<Vec<NoteBacklink>> {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChapterStudyData {
+    pub highlights_by_verse: std::collections::HashMap<String, Vec<Highlight>>,
+    pub notes_by_verse: std::collections::HashMap<String, Vec<Note>>,
+    pub backlinks_by_verse: std::collections::HashMap<String, Vec<NoteBacklink>>,
+}
+
+fn build_backlink_targets(verse_id: &str, reference: Option<&str>) -> Vec<String> {
     let mut targets: Vec<String> = Vec::new();
     let norm_vid = verse_id.trim();
     if !norm_vid.is_empty() {
@@ -564,6 +566,109 @@ pub fn get_backlinks_for_verse(
     }
     targets.sort();
     targets.dedup();
+    targets
+}
+
+fn match_note_backlink(
+    id: i64,
+    s_verse_id: Option<&str>,
+    title: Option<&str>,
+    content: &str,
+    lower_content: &str,
+    lower_title: &str,
+    updated_at: &str,
+    targets: &[String],
+) -> Option<NoteBacklink> {
+    let mut matched = false;
+    let mut link_type = "citation".to_string();
+    let mut match_pos: usize = 0;
+    let mut match_len: usize = 0;
+
+    for target in targets {
+        let wiki_pattern = format!("[[{target}]]");
+        if let Some(pos) = lower_content.find(&wiki_pattern) {
+            matched = true;
+            link_type = "wikilink".to_string();
+            match_pos = pos;
+            match_len = wiki_pattern.len();
+            break;
+        }
+
+        let at_pattern = format!("@{target}");
+        if let Some(pos) = lower_content.find(&at_pattern) {
+            matched = true;
+            link_type = "mention".to_string();
+            match_pos = pos;
+            match_len = at_pattern.len();
+            break;
+        }
+
+        if let Some(pos) = lower_content.find(target.as_str()) {
+            let end = pos + target.len();
+            let is_word_bound = match lower_content[end..].chars().next() {
+                None => true,
+                Some(c) => !c.is_alphanumeric(),
+            };
+            if is_word_bound {
+                matched = true;
+                if pos > 0 && lower_content.as_bytes()[pos - 1] == b'@' {
+                    link_type = "mention".to_string();
+                }
+                match_pos = pos;
+                match_len = target.len();
+                break;
+            }
+        }
+
+        if lower_title.contains(target.as_str()) {
+            matched = true;
+            match_pos = 0;
+            match_len = 0;
+            break;
+        }
+    }
+
+    if !matched {
+        return None;
+    }
+
+    let excerpt = if content.is_empty() {
+        title.unwrap_or_default().to_string()
+    } else {
+        let char_indices: Vec<(usize, char)> = content.char_indices().collect();
+        let char_pos = char_indices.iter().position(|&(b, _)| b >= match_pos).unwrap_or(0);
+        let start_char = char_pos.saturating_sub(40);
+        let end_char = (char_pos + match_len + 40).min(char_indices.len());
+
+        let start_byte = char_indices.get(start_char).map(|&(b, _)| b).unwrap_or(0);
+        let end_byte = char_indices.get(end_char).map(|&(b, _)| b).unwrap_or(content.len());
+
+        let prefix = if start_char > 0 { "…" } else { "" };
+        let suffix = if end_char < char_indices.len() { "…" } else { "" };
+        format!("{}{}{}", prefix, content[start_byte..end_byte].trim(), suffix)
+    };
+
+    Some(NoteBacklink {
+        id,
+        source_verse_id: s_verse_id.map(str::to_owned),
+        source_title: title.map(str::to_owned),
+        excerpt,
+        updated_at: updated_at.to_string(),
+        link_type,
+    })
+}
+
+/// Discovers notes across the user's research database that reference `verse_id` or `reference`,
+/// including `@mention` tags, `[[wikilinks]]`, and explicit verse citations.
+pub fn get_backlinks_for_verse(
+    conn: &Connection,
+    verse_id: &str,
+    reference: Option<&str>,
+) -> rusqlite::Result<Vec<NoteBacklink>> {
+    let targets = build_backlink_targets(verse_id, reference);
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
 
     let mut stmt = conn.prepare(
         "SELECT id, verse_id, title, content_text, updated_at \
@@ -587,85 +692,121 @@ pub fn get_backlinks_for_verse(
         let (id, s_verse_id, title, content, updated_at) = row_res?;
         let lower_content = content.to_lowercase();
         let lower_title = title.as_deref().unwrap_or("").to_lowercase();
-
-        let mut matched = false;
-        let mut link_type = "citation".to_string();
-        let mut match_pos: usize = 0;
-        let mut match_len: usize = 0;
-
-        for target in &targets {
-            let wiki_pattern = format!("[[{target}]]");
-            if let Some(pos) = lower_content.find(&wiki_pattern) {
-                matched = true;
-                link_type = "wikilink".to_string();
-                match_pos = pos;
-                match_len = wiki_pattern.len();
-                break;
-            }
-
-            let at_pattern = format!("@{target}");
-            if let Some(pos) = lower_content.find(&at_pattern) {
-                matched = true;
-                link_type = "mention".to_string();
-                match_pos = pos;
-                match_len = at_pattern.len();
-                break;
-            }
-
-            if let Some(pos) = lower_content.find(target) {
-                let end = pos + target.len();
-                let is_word_bound = match lower_content[end..].chars().next() {
-                    None => true,
-                    Some(c) => !c.is_alphanumeric(),
-                };
-                if is_word_bound {
-                    matched = true;
-                    if pos > 0 && lower_content.as_bytes()[pos - 1] == b'@' {
-                        link_type = "mention".to_string();
-                    }
-                    match_pos = pos;
-                    match_len = target.len();
-                    break;
-                }
-            }
-
-            if lower_title.contains(target) {
-                matched = true;
-                match_pos = 0;
-                match_len = 0;
-                break;
-            }
-        }
-
-        if matched {
-            let excerpt = if content.is_empty() {
-                title.clone().unwrap_or_default()
-            } else {
-                let char_indices: Vec<(usize, char)> = content.char_indices().collect();
-                let char_pos = char_indices.iter().position(|&(b, _)| b >= match_pos).unwrap_or(0);
-                let start_char = char_pos.saturating_sub(40);
-                let end_char = (char_pos + match_len + 40).min(char_indices.len());
-
-                let start_byte = char_indices.get(start_char).map(|&(b, _)| b).unwrap_or(0);
-                let end_byte = char_indices.get(end_char).map(|&(b, _)| b).unwrap_or(content.len());
-
-                let prefix = if start_char > 0 { "…" } else { "" };
-                let suffix = if end_char < char_indices.len() { "…" } else { "" };
-                format!("{}{}{}", prefix, content[start_byte..end_byte].trim(), suffix)
-            };
-
-            backlinks.push(NoteBacklink {
-                id,
-                source_verse_id: s_verse_id,
-                source_title: title,
-                excerpt,
-                updated_at,
-                link_type,
-            });
+        if let Some(bl) = match_note_backlink(
+            id,
+            s_verse_id.as_deref(),
+            title.as_deref(),
+            &content,
+            &lower_content,
+            &lower_title,
+            &updated_at,
+            &targets,
+        ) {
+            backlinks.push(bl);
         }
     }
 
     Ok(backlinks)
+}
+
+/// Batch-fetches highlights, notes, and backlinks for an entire chapter's
+/// verses in a single SQLite pass instead of N*3 per-verse IPC calls.
+pub fn get_chapter_study_data(
+    conn: &Connection,
+    items: &[(String, Option<String>)],
+) -> rusqlite::Result<ChapterStudyData> {
+    use std::collections::HashMap;
+
+    let mut highlights_by_verse: HashMap<String, Vec<Highlight>> = HashMap::new();
+    let mut notes_by_verse: HashMap<String, Vec<Note>> = HashMap::new();
+    let mut backlinks_by_verse: HashMap<String, Vec<NoteBacklink>> = HashMap::new();
+
+    if items.is_empty() {
+        return Ok(ChapterStudyData {
+            highlights_by_verse,
+            notes_by_verse,
+            backlinks_by_verse,
+        });
+    }
+
+    let verse_ids: Vec<&str> = items.iter().map(|(id, _)| id.as_str()).collect();
+    for chunk in verse_ids.chunks(400) {
+        let placeholders: String = (1..=chunk.len()).map(|i| format!("?{i}")).collect::<Vec<_>>().join(",");
+        let hl_sql = format!(
+            "SELECT {HIGHLIGHT_COLUMNS} FROM highlights \
+             WHERE deleted_at IS NULL AND verse_id IN ({placeholders}) ORDER BY text_range_start"
+        );
+        let mut stmt = conn.prepare(&hl_sql)?;
+        let params: Vec<&dyn rusqlite::ToSql> = chunk.iter().map(|k| k as &dyn rusqlite::ToSql).collect();
+        let rows = stmt.query_map(params.as_slice(), row_to_highlight)?;
+        for row in rows {
+            let hl = row?;
+            highlights_by_verse.entry(hl.verse_id.clone()).or_default().push(hl);
+        }
+
+        let note_sql = format!(
+            "SELECT {NOTE_COLUMNS} FROM notes \
+             WHERE deleted_at IS NULL AND verse_id IN ({placeholders}) ORDER BY created_at"
+        );
+        let mut note_stmt = conn.prepare(&note_sql)?;
+        let note_rows = note_stmt.query_map(params.as_slice(), row_to_note)?;
+        for row in note_rows {
+            let note = row?;
+            if let Some(vid) = note.verse_id.clone() {
+                notes_by_verse.entry(vid).or_default().push(note);
+            }
+        }
+    }
+
+    // Fetch active notes once for backlink matching; skip target building when there are 0 notes.
+    let mut bl_stmt = conn.prepare(
+        "SELECT id, verse_id, title, content_text, updated_at \
+         FROM notes WHERE deleted_at IS NULL ORDER BY updated_at DESC",
+    )?;
+    let raw_notes: Vec<(i64, Option<String>, Option<String>, String, String, String, String)> = bl_stmt
+        .query_map([], |row| {
+            let id: i64 = row.get(0)?;
+            let s_vid: Option<String> = row.get(1)?;
+            let title: Option<String> = row.get(2)?;
+            let content: String = row.get(3)?;
+            let updated_at: String = row.get(4)?;
+            let lower_content = content.to_lowercase();
+            let lower_title = title.as_deref().unwrap_or("").to_lowercase();
+            Ok((id, s_vid, title, content, lower_content, lower_title, updated_at))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+
+    if !raw_notes.is_empty() {
+        for (vid, ref_opt) in items {
+            let targets = build_backlink_targets(vid, ref_opt.as_deref());
+            if targets.is_empty() {
+                continue;
+            }
+            for (id, s_vid, title, content, lower_content, lower_title, updated_at) in &raw_notes {
+                if s_vid.as_deref() == Some(vid.as_str()) {
+                    continue;
+                }
+                if let Some(bl) = match_note_backlink(
+                    *id,
+                    s_vid.as_deref(),
+                    title.as_deref(),
+                    content,
+                    lower_content,
+                    lower_title,
+                    updated_at,
+                    &targets,
+                ) {
+                    backlinks_by_verse.entry(vid.clone()).or_default().push(bl);
+                }
+            }
+        }
+    }
+
+    Ok(ChapterStudyData {
+        highlights_by_verse,
+        notes_by_verse,
+        backlinks_by_verse,
+    })
 }
 
 pub fn get_all_notes(conn: &Connection) -> rusqlite::Result<Vec<Note>> {

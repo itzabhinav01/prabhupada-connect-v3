@@ -13,40 +13,54 @@ export interface ResolvedCitation {
 const BOOK_NAMES = [
   'CC\\.?\\s+(?:Ādi|Adi|Madhya|Antya)(?:-l[iī]l[aā])?,?',
   'CC\\.?,?',
-  'Caitanya-carit[aā]m[rṛ]ta,?\\s*[([\\\\\\[]?\\s*(?:Ādi|Adi|Madhya|Antya)(?:-l[iī]l[aā])?,?',
-  'Bhagavad-g[iī]t[aā](?:\\s+As\\s+It\\s+Is)?,?',
+  '(?:Śrī\\s+|Sri\\s+)?Caitanya-carit[aā]m[rṛ]ta,?\\s*[([\\\\\\[]?\\s*(?:Ādi|Adi|Madhya|Antya)(?:-l[iī]l[aā])?,?',
+  'Bhagavad(?:\\s*-|\\s+-\\s*)g[iī]t[aā](?:\\s+As\\s+It\\s+Is)?,?',
   'Bg\\.?,?',
+  'B[ṛr]had\\s*-\\s*bh[aā]gavat[aā]m[ṛr]ta,?',
+  'B[ṛr]had\\s+bh[aā]gavat[aā]m[ṛr]ta,?',
+  'BB\\.?,?',
   'Śrīmad\\s*-\\s*Bhāgavatam,?',
   'Srimad\\s*-\\s*Bhagavatam,?',
+  'Śrīmad\\s+Bhāgavatam,?',
+  'Srimad\\s+Bhagavatam,?',
   'Bhāgavatam,?',
+  'Bhagavatam,?',
   'SB\\.?,?',
-  'Śrī\\s+Īśopaniṣad,?',
-  'Īśopaniṣad,?',
-  'Isopanisad,?',
-  'Īśo\\.?,?',
-  'Iso\\.?,?',
-  'The\\s+Nectar\\s+of\\s+Instruction,?',
-  'Nectar\\s+of\\s+Instruction,?',
+  'ŚB\\.?,?',
+  '(?:Śrī\\s+|Sri\\s+)?[ĪI][śs]opani[ṣs]ad,?',
+  '[ĪI][śs]o\\.?,?',
+  '(?:The\\s+)?Nectar\\s+of\\s+Instruction,?',
   'NOI\\.?,?',
-  'The\\s+Nectar\\s+of\\s+Devotion,?',
-  'Nectar\\s+of\\s+Devotion,?',
+  '(?:The\\s+)?Nectar\\s+of\\s+Devotion,?',
   'NOD\\.?,?',
   'Brs\\.?,?',
   'Bhakti-ras[aā]m[rṛ]ta-sindhu,?',
   'NBS\\.?,?',
-  'Nārada-bhakti-sūtra,?',
-  'Narada-bhakti-sutra,?',
-  'Teachings\\s+of\\s+Lord\\s+Caitanya,?',
+  'N[aā]rada-bhakti-s[ūu]tra,?',
   'TLC\\.?,?',
-  'Brahma-sa[mṁ]hit[aā],?',
+  'Teachings\\s+of\\s+Lord\\s+Caitanya,?',
+  '(?:Śrī\\s+|Sri\\s+)?Brahma-sa[mṁ]hit[aā],?',
   'Bs\\.?,?',
   'SPS\\.?,?',
-  'Srila\\s+Prabhupada\\s+Slokas,?',
-  'Śrīla\\s+Prabhupāda\\s+Ślokas,?',
+  '(?:Śrīla|Srila)\\s+Prabhup[aā]da\\s+[ŚS]lokas,?',
+  'Kṛṣṇa,?\\s+the\\s+Supreme\\s+Personality\\s+of\\s+Godhead,?',
+  'K[ṛr][ṣs][ṇn]a\\s+Book,?',
+  'Krishna\\s+Book,?',
+  'KB\\.?,?',
+  '(?:Śrīla\\s+|Srila\\s+)?Prabhup[aā]da\\s*-\\s*l[iī]l[aā]m[ṛr]ta,?',
+  '(?:Śrīla\\s+|Srila\\s+)?Prabhup[aā]da\\s+l[iī]l[aā]m[ṛr]ta,?',
+  'SPL\\.?,?',
+  'Teachings\\s+of\\s+Lord\\s+Kapila(?:\\s*,\\s*the\\s+Son\\s+of\\s+Devah[ūu]ti)?,?',
+  'TLK\\.?,?',
+  'Teachings\\s+of\\s+Queen\\s+Kunt[iī],?',
+  'TQK\\.?,?',
+  'Mukunda\\s*-\\s*m[aā]l[aā](?:\\s*-\\s*stotra)?,?',
+  'Mukunda\\s+m[aā]l[aā](?:\\s+stotra)?,?',
+  'MM\\.?,?',
 ].join('|')
 
 const CITATION_RE = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?:@)?(${BOOK_NAMES})\\s*[([\\\\\\[]?\\s*(?:(Invocation|Introduction)|(?:Chapter\\s+|Mantra\\s+|Text\\s+|Verse\\s+)?(\\d+)(?:\\s*[.:]\\s*(\\d+))?(?:\\s*[.:]\\s*(\\d+))?(?:\\s*[-–]\\s*(\\d+))?)\\s*[)\\\\\\]]?`,
+  `(?<![\\p{L}\\p{N}])(?:@)?(${BOOK_NAMES})\\s*[([\\\\\\[]?\\s*(?:(Invocation|Introduction)|(?:Chapter\\s+|Ch\\.?\\s+|Mantra\\s+|Text\\s+|Verse\\s+|S[ūu]tra\\s+)?(\\d+)(?:\\s*[.:]\\s*(\\d+))?(?:\\s*[.:]\\s*(\\d+))?(?:\\s*[-–]\\s*(\\d+))?)\\s*[)\\\\\\]]?`,
   'giu',
 )
 
@@ -75,7 +89,7 @@ function resolveOne(
   n4: string | undefined,
   raw: string,
 ): ResolvedCitation | null {
-  const bt = bookToken.trim().toLowerCase()
+  const bt = bookToken.trim().toLowerCase().replace(/\s+/g, ' ')
 
   if (bt.startsWith('iso') || bt.startsWith('īśo') || bt.includes('isopanisad') || bt.includes('īśopaniṣad')) {
     if (specialWord) {
@@ -90,12 +104,16 @@ function resolveOne(
       }
     }
     if (!n1) return null
+    const m = parseInt(n1, 10)
+    if (isNaN(m) || m < 1 || m > 18) return null
     const chapterKey = `ISO::MANTRA-${n1}`
     const recordKey = `ISO-(NONE)-MANTRA-${n1}`
     return { raw, bookKey: 'ISO', chapterKey, recordKey, label: raw }
   }
 
   if (!n1) return null
+  const num1 = parseInt(n1, 10)
+  if (isNaN(num1) || num1 < 1) return null
 
   if (bt.startsWith('cc') || bt.includes('caitanya-carit')) {
     const bookKey = bt.includes('madhya')
@@ -111,22 +129,34 @@ function resolveOne(
     return { raw, bookKey, chapterKey, recordKey, label: raw }
   }
 
-  if (bt.startsWith('bg') || bt.startsWith('bhagavad-g')) {
+  if (bt.startsWith('bg') || bt.includes('bhagavad')) {
     if (!n2) return null
+    const num2 = parseInt(n2, 10)
+    if (num1 > 18 || isNaN(num2) || num2 < 1 || num2 > 78) return null
     const verseSuffix = n4 ? `${n2}-${n4}` : n2
     const { chapterKey, recordKey } = buildKey('BG', n1, verseSuffix)
     return { raw, bookKey: 'BG', chapterKey, recordKey, label: raw }
   }
 
-  if (bt.startsWith('sb') || bt.includes('bhagavatam') || bt.includes('bhāgavatam')) {
+  if (bt.includes('bṛhad') || bt.includes('brhad') || bt.startsWith('bb')) {
     if (!n2 || !n3) return null
+    if (num1 > 3) return null
+    const chapterPath = `${n1}.${n2}`
+    const verseSuffix = n4 ? `${n3}-${n4}` : n3
+    const { chapterKey, recordKey } = buildKey('BB', chapterPath, verseSuffix)
+    return { raw, bookKey: 'BB', chapterKey, recordKey, label: raw }
+  }
+
+  if (bt.startsWith('sb') || bt.startsWith('śb') || bt.includes('bhagavatam') || bt.includes('bhāgavatam')) {
+    if (!n2 || !n3) return null
+    if (num1 > 12) return null
     const chapterPath = `${n1}.${n2}`
     const verseSuffix = n4 ? `${n3}-${n4}` : n3
     const { chapterKey, recordKey } = buildKey('SB', chapterPath, verseSuffix)
     return { raw, bookKey: 'SB', chapterKey, recordKey, label: raw }
   }
 
-  if (bt.startsWith('brahma-sa') || bt.startsWith('bs')) {
+  if (bt.includes('brahma-sa') || bt.startsWith('bs')) {
     if (!n2) return null
     const verseSuffix = n4 ? `${n2}-${n4}` : n2
     const { chapterKey, recordKey } = buildKey('BS', n1, verseSuffix)
@@ -135,11 +165,17 @@ function resolveOne(
 
   if (bt.startsWith('sps') || bt.includes('prabhupada slokas') || bt.includes('prabhupāda ślokas')) {
     if (!n2) return null
-    const { chapterKey, recordKey } = buildKey('SPS', n1, n2)
-    return { raw, bookKey: 'SPS', chapterKey, recordKey, label: raw }
+    return {
+      raw,
+      bookKey: 'SPS',
+      chapterKey: `SPS-SEC-${n1}`,
+      recordKey: `SPS-${n1}.${n2}`,
+      label: raw,
+    }
   }
 
   if (bt.startsWith('noi') || bt.includes('nectar of instruction')) {
+    if (num1 > 11) return null
     const chapterKey = `NOI::TEXT-${n1}`
     const recordKey = `NOI-(NONE)-VERSE-${n1}`
     return { raw, bookKey: 'NOI', chapterKey, recordKey, label: raw }
@@ -147,28 +183,65 @@ function resolveOne(
 
   if (bt.startsWith('nod') || bt.includes('nectar of devotion') || bt.startsWith('brs') || bt.includes('bhakti-rasamrta') || bt.includes('bhakti-rasāmṛta')) {
     const chapterNum = n2 ? n2 : n1
+    const chVal = parseInt(chapterNum, 10)
+    if (isNaN(chVal) || chVal < 1 || chVal > 51) return null
     const { chapterKey, recordKey } = buildKey('NOD', chapterNum)
     return { raw, bookKey: 'NOD', chapterKey, recordKey, label: raw }
   }
 
   if (bt.startsWith('nbs') || bt.includes('narada-bhakti') || bt.includes('nārada-bhakti')) {
-    const sutraNum = parseInt(n1, 10)
+    if (num1 > 84) return null
     let ch = '1'
-    if (!isNaN(sutraNum)) {
-      if (sutraNum <= 14) ch = '1'
-      else if (sutraNum <= 24) ch = '2'
-      else if (sutraNum <= 50) ch = '3'
-      else if (sutraNum <= 73) ch = '4'
-      else ch = '5'
-    }
+    if (num1 <= 14) ch = '1'
+    else if (num1 <= 24) ch = '2'
+    else if (num1 <= 50) ch = '3'
+    else if (num1 <= 73) ch = '4'
+    else ch = '5'
     const chapterKey = `NBS::${ch}`
     const recordKey = `NBS-${ch}`
     return { raw, bookKey: 'NBS', chapterKey, recordKey, label: raw }
   }
 
   if (bt.startsWith('tlc') || bt.includes('teachings of lord caitanya')) {
+    if (num1 > 32) return null
     const { chapterKey, recordKey } = buildKey('TLC', n1)
     return { raw, bookKey: 'TLC', chapterKey, recordKey, label: raw }
+  }
+
+  if (bt.startsWith('kb') || bt.includes('kṛṣṇa book') || bt.includes('krishna book') || bt.includes('supreme personality of godhead')) {
+    if (num1 > 90) return null
+    const { chapterKey, recordKey } = buildKey('KB', n1)
+    return { raw, bookKey: 'KB', chapterKey, recordKey, label: raw }
+  }
+
+  if (bt.startsWith('spl') || bt.includes('prabhupāda-līlāmṛta') || bt.includes('prabhupada-lilamrta') || bt.includes('prabhupāda līlāmṛta') || bt.includes('prabhupada lilamrta')) {
+    if (num1 > 55) return null
+    const { chapterKey, recordKey } = buildKey('SPL', n1)
+    return { raw, bookKey: 'SPL', chapterKey, recordKey, label: raw }
+  }
+
+  if (bt.startsWith('tlk') || bt.includes('teachings of lord kapila')) {
+    if (num1 > 18) return null
+    const { chapterKey, recordKey } = buildKey('TLK', n1)
+    return { raw, bookKey: 'TLK', chapterKey, recordKey, label: raw }
+  }
+
+  if (bt.startsWith('tqk') || bt.includes('teachings of queen kunt')) {
+    if (num1 > 26) return null
+    const { chapterKey, recordKey } = buildKey('TQK', n1)
+    return { raw, bookKey: 'TQK', chapterKey, recordKey, label: raw }
+  }
+
+  if (bt.startsWith('mm') || bt.includes('mukunda')) {
+    if (num1 > 54) return null
+    const verseSuffix = n4 ? `${n1}-${n4}` : n1
+    return {
+      raw,
+      bookKey: 'MM',
+      chapterKey: `MM::VERSE-${n1}`,
+      recordKey: `MM-(NONE)-${verseSuffix}`,
+      label: raw,
+    }
   }
 
   return null

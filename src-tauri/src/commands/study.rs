@@ -1,7 +1,7 @@
 use tauri::State;
 
 use crate::db::user_store::{
-    self, Bookmark, Highlight, HistoryEntry, Note, NoteBacklink, NewBookmark, NewHighlight, NewHistoryEntry, NewNote,
+    self, Bookmark, ChapterStudyData, Highlight, HistoryEntry, Note, NoteBacklink, NewBookmark, NewHighlight, NewHistoryEntry, NewNote,
 };
 use crate::state::AppState;
 
@@ -136,6 +136,15 @@ pub fn get_backlinks_for_verse(
 ) -> Result<Vec<NoteBacklink>, String> {
     let conn = state.user_db.lock().map_err(lock_err)?;
     user_store::get_backlinks_for_verse(&conn, &verse_id, reference.as_deref()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_chapter_study_data(
+    state: State<AppState>,
+    items: Vec<(String, Option<String>)>,
+) -> Result<ChapterStudyData, String> {
+    let conn = state.user_db.lock().map_err(lock_err)?;
+    user_store::get_chapter_study_data(&conn, &items).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

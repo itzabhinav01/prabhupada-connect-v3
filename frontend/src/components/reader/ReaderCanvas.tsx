@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Loader2, X } from 'lucide-react'
 
+import { getCitationCounts } from '../../services/api'
 import { useNavigationStore } from '../../stores/useNavigationStore'
 import { useReaderStore } from '../../stores/useReaderStore'
 import { useSearchHitStore } from '../../stores/useSearchHitStore'
@@ -65,6 +66,7 @@ export function ReaderCanvas({ isActive = true, tabId }: { isActive?: boolean; t
   const prevVerse = useNavigationStore((s) => s.prevVerse)
 
   const logHistory = useStudyStore((s) => s.logHistory)
+  const loadChapterStudyData = useStudyStore((s) => s.loadChapterStudyData)
 
   const fontSize = useReaderStore((s) => s.fontSize)
   const increaseFontSize = useReaderStore((s) => s.increaseFontSize)
@@ -92,6 +94,33 @@ export function ReaderCanvas({ isActive = true, tabId }: { isActive?: boolean; t
   const prevSearchHit = () => goToSearchHit(searchHitIndex - 1)
 
   const find = useInPageFind(chapterRecords)
+  const [citationCounts, setCitationCounts] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    if (!isActive || chapterRecords.length === 0) return
+    void loadChapterStudyData(chapterRecords)
+  }, [isActive, chapterRecords, loadChapterStudyData])
+
+  useEffect(() => {
+    if (!isActive || !selectedBook || selectedBook.category === 'Imported' || chapterRecords.length === 0) {
+      if (!selectedBook || selectedBook.category === 'Imported' || chapterRecords.length === 0) {
+        setCitationCounts({})
+      }
+      return
+    }
+    let cancelled = false
+    const keys = chapterRecords.map((r) => r.recordKey)
+    void getCitationCounts(keys)
+      .then((counts) => {
+        if (!cancelled) setCitationCounts(counts)
+      })
+      .catch(() => {
+        if (!cancelled) setCitationCounts({})
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isActive, selectedBook, chapterRecords])
   const effectiveQuery = find.isOpen
     ? find.query
     : searchHitVisible
@@ -173,6 +202,10 @@ export function ReaderCanvas({ isActive = true, tabId }: { isActive?: boolean; t
     }
   }, [activeVerseId, selectedBook, chapterRecords, logHistory])
 
+  if (!isActive) {
+    return null
+  }
+
   if (!selectedBook) {
     return (
       <div className="flex-1 flex items-center justify-center text-neutral-600 text-sm">
@@ -242,11 +275,12 @@ export function ReaderCanvas({ isActive = true, tabId }: { isActive?: boolean; t
           <ContinuousReader
             key={`${tabId ?? 'tab'}_${selectedBook.bookKey}_${selectedChapter?.chapterKey ?? activeRecord?.parentKey ?? 'all'}`}
             records={chapterRecords}
+            citationCounts={citationCounts}
             isActive={isActive}
             tabId={tabId}
           />
         ) : (
-          <FocusReader records={chapterRecords} />
+          <FocusReader records={chapterRecords} citationCounts={citationCounts} />
         )}
         {find.isOpen && <InPageFindBar find={find} />}
         {zoomBadgeVisible && (

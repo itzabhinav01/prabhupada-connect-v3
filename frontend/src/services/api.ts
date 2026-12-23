@@ -210,6 +210,52 @@ export async function getConcordance(lemma: string): Promise<ConcordanceResult> 
   }
 }
 
+// --- Reverse Cross-Reference Index ("Quoted In") -----------------------------
+
+export interface CitationBookCount {
+  bookKey: string
+  bookTitle: string
+  abbreviation: string
+  count: number
+}
+
+export interface ReverseCitationMatch {
+  sourceRecordKey: string
+  sourceBookKey: string
+  sourceBookTitle: string
+  sourceReference: string | null
+  sourceTitle: string | null
+  field: string
+  rawCitation: string
+  snippet: string
+  mentionCount: number
+}
+
+export interface VerseCitationsResult {
+  targetRecordKey: string
+  totalRecords: number
+  totalMentions: number
+  byBook: CitationBookCount[]
+  matches: ReverseCitationMatch[]
+}
+
+export async function getVerseCitations(recordKey: string): Promise<VerseCitationsResult> {
+  try {
+    return await invoke<VerseCitationsResult>('get_verse_citations', { recordKey })
+  } catch (e) {
+    throw new ApiError('getVerseCitations', e)
+  }
+}
+
+export async function getCitationCounts(recordKeys: string[]): Promise<Record<string, number>> {
+  if (recordKeys.length === 0) return {}
+  try {
+    return await invoke<Record<string, number>>('get_citation_counts', { recordKeys })
+  } catch (e) {
+    throw new ApiError('getCitationCounts', e)
+  }
+}
+
 // --- Search ------------------------------------------------------------
 
 export async function searchCorpus(params: SearchParams): Promise<SearchResponse> {
@@ -400,6 +446,23 @@ export async function getBacklinksForVerse(verseId: string, reference?: string |
     return await invoke<NoteBacklink[]>('get_backlinks_for_verse', { verseId, reference: reference ?? null })
   } catch (e) {
     throw new ApiError('getBacklinksForVerse', e)
+  }
+}
+
+export interface ChapterStudyData {
+  highlightsByVerse: Record<string, Highlight[]>
+  notesByVerse: Record<string, Note[]>
+  backlinksByVerse: Record<string, NoteBacklink[]>
+}
+
+export async function getChapterStudyData(items: [string, string | null][]): Promise<ChapterStudyData> {
+  if (items.length === 0) {
+    return { highlightsByVerse: {}, notesByVerse: {}, backlinksByVerse: {} }
+  }
+  try {
+    return await invoke<ChapterStudyData>('get_chapter_study_data', { items })
+  } catch (e) {
+    throw new ApiError('getChapterStudyData', e)
   }
 }
 

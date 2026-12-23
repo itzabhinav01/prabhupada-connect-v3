@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bookmark } from 'lucide-react'
+import { Bookmark, Quote } from 'lucide-react'
 
 import { ChantingGuide } from '../chanting/ChantingGuide'
 import { analyzeMeter } from '../chanting/meter'
@@ -14,19 +14,22 @@ import {
 import { buildHighlightSegments, getSynonymsFlat, getSynonymsFlatForText, parseSongPayload } from '../study/highlightable'
 import { SelectionToolbar } from '../study/SelectionToolbar'
 import { classifyPurportParagraph, cleanDevanagari, formatQuotedVerse } from './purportFormatting'
+import { QuotedInDrawer } from './QuotedInDrawer'
 import { VerseNotesPanel } from './VerseNotesPanel'
 import { useNavigationStore } from '../../stores/useNavigationStore'
 import { useReaderStore } from '../../stores/useReaderStore'
-import { useStudyStore } from '../../stores/useStudyStore'
+import { useStudyStore, isStudyKeyCovered } from '../../stores/useStudyStore'
 import { useUIStore } from '../../stores/useUIStore'
 import type { VerseRecord } from '../../types/scripture'
 import type { Highlight } from '../../types/study'
 
 export function VerseView({
   record,
+  quotedInCount = 0,
   onHeightChange,
 }: {
   record: VerseRecord
+  quotedInCount?: number
   onHeightChange?: () => void
 }) {
   const showSanskrit = useReaderStore((s) => s.showSanskrit)
@@ -37,6 +40,7 @@ export function VerseView({
   const showPronunciationGuide = useReaderStore((s) => s.showPronunciationGuide)
   const [chantingOpen, setChantingOpen] = useState(false)
   const [concordanceLemma, setConcordanceLemma] = useState<string | null>(null)
+  const [quotedInOpen, setQuotedInOpen] = useState(false)
 
   const selectedBook = useNavigationStore((s) => s.selectedBook)
   const openNotesDrawerForVerse = useUIStore((s) => s.openNotesDrawerForVerse)
@@ -64,6 +68,7 @@ export function VerseView({
   )
 
   useEffect(() => {
+    if (isStudyKeyCovered(record.recordKey)) return
     void loadHighlightsForVerse(record.recordKey)
   }, [record.recordKey, loadHighlightsForVerse])
 
@@ -109,6 +114,20 @@ export function VerseView({
     <article data-verse-key={record.recordKey} className="pb-5 border-b border-neutral-800/60 last:border-b-0">
       <header>
         <div className="flex items-center justify-end gap-1.5 mb-2">
+          {quotedInCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setQuotedInOpen(true)}
+              title={`Quoted in ${quotedInCount} ${quotedInCount === 1 ? 'place' : 'places'} across the library`}
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-neutral-800 text-xs font-medium text-neutral-400 hover:bg-neutral-800 hover:text-amber-300 transition-colors"
+            >
+              <Quote size={12} className="text-amber-500/80" />
+              <span>Quoted in</span>
+              <span className="px-1 rounded bg-amber-500/15 text-amber-400 text-[11px] font-semibold tabular-nums">
+                {quotedInCount}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleBookmarkToggle}
@@ -435,6 +454,14 @@ export function VerseView({
       )}
 
       {concordanceLemma && <ConcordanceDrawer lemma={concordanceLemma} onClose={() => setConcordanceLemma(null)} />}
+
+      {quotedInOpen && (
+        <QuotedInDrawer
+          recordKey={record.recordKey}
+          verseLabel={record.reference ?? citationLabel}
+          onClose={() => setQuotedInOpen(false)}
+        />
+      )}
     </article>
   )
 }

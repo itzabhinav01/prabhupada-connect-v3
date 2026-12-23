@@ -31,6 +31,7 @@ export function useOpenReaderForVerse() {
     // 1. Verify that the target verse exists first, before altering tabs or shared navigation state.
     const verse = await getVerseRecord(verseId).catch(() => null)
     if (!verse) return false
+    const resolvedVerseId = verse.recordKey
 
     let books = useNavigationStore.getState().books
     if (books.length === 0) {
@@ -41,17 +42,17 @@ export function useOpenReaderForVerse() {
     const baseTitle = book?.title ?? bookKey
     const title = opts?.titleSuffix ? `${baseTitle} — ${opts.titleSuffix}` : baseTitle
 
-    // 2. Open or navigate the target tab FIRST so that activeTabId switches to the
-    // target tab before driving the shared navigation store. This prevents
-    // useReaderTabSync's effect from mutating or renaming the previously active tab!
+    // 2. Drive the live navigation store FIRST or open tab and let useReaderTabSync handle it
+    // without racing: if we drive navigation after switching activeTabId, `isNavigatingTo`
+    // prevents `useReaderTabSync` from starting a duplicate fetch.
     if (opts?.inPlace) {
-      navigateActiveTab({ type: 'reader', title, payload: { bookKey, chapterKey, verseId } })
+      navigateActiveTab({ type: 'reader', title, payload: { bookKey, chapterKey, verseId: resolvedVerseId } })
     } else {
-      openReaderTab({ bookKey, chapterKey, verseId, title, forceNewTab: opts?.newTab })
+      openReaderTab({ bookKey, chapterKey, verseId: resolvedVerseId, title, forceNewTab: opts?.newTab })
     }
 
-    // 3. Drive the live navigation store to the target citation.
-    const ok = await navigateToCitation(bookKey, chapterKey, verseId)
+    // 3. Drive the live navigation store to the target citation (skip redundant if already loaded/navigating).
+    const ok = await navigateToCitation(bookKey, chapterKey, resolvedVerseId)
     return ok
   }
 }

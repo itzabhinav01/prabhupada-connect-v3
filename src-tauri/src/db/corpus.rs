@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use super::canonical_titles;
 
@@ -454,9 +454,71 @@ pub fn list_books(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<Book>> {
     rows.collect()
 }
 
-pub fn get_book_toc(conn: &rusqlite::Connection, book_key: &str) -> rusqlite::Result<Vec<TocChapter>> {
+#[derive(Clone)]
+struct BookStructureCache {
+    toc: Vec<TocChapter>,
+    chapter_keys: HashMap<String, Vec<String>>,
+}
+
+fn book_structure_cache() -> &'static Mutex<HashMap<(String, String), BookStructureCache>> {
+    static CACHE: OnceLock<Mutex<HashMap<(String, String), BookStructureCache>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn build_book_structure(conn: &rusqlite::Connection, book_key: &str) -> rusqlite::Result<BookStructureCache> {
     let records = fetch_book_records(conn, book_key)?;
-    Ok(group_into_chapters(book_key, records))
+
+    let mut chapter_headers: HashMap<String, String> = HashMap::new();
+    for r in &records {
+        if r.record_type == "Chapter" {
+            let label = r.title.clone().unwrap_or_else(|| r.record_key.clone());
+            chapter_headers.insert(r.record_key.clone(), label);
+        }
+    }
+
+    let mut chapter_keys: HashMap<String, Vec<String>> = HashMap::new();
+    for r in &records {
+        if r.record_type == "Chapter" {
+            chapter_keys.entry(r.record_key.clone()).or_default();
+            continue;
+        }
+        if let Some(parent) = r.parent_key.as_deref() {
+            if chapter_headers.contains_key(parent) {
+                chapter_keys.entry(parent.to_string()).or_default().push(r.record_key.clone());
+                continue;
+            }
+        }
+        if let Some((key, _label)) = book_specific_group_override(book_key, &r.record_key) {
+            chapter_keys.entry(key).or_default().push(r.record_key.clone());
+            continue;
+        }
+        let suffix = strip_book_prefix(book_key, &r.record_key);
+        let (chapter_path, _verse) = parse_chapter_and_verse(suffix);
+        chapter_keys
+            .entry(format!("{book_key}::{chapter_path}"))
+            .or_default()
+            .push(r.record_key.clone());
+    }
+
+    let toc = group_into_chapters(book_key, records);
+    Ok(BookStructureCache { toc, chapter_keys })
+}
+
+fn get_or_build_book_structure(conn: &rusqlite::Connection, book_key: &str) -> rusqlite::Result<BookStructureCache> {
+    if let Some(db_path) = conn.path().filter(|p| !p.is_empty()) {
+        let cache_key = (db_path.to_string(), book_key.to_string());
+        if let Some(cached) = book_structure_cache().lock().unwrap().get(&cache_key) {
+            return Ok(cached.clone());
+        }
+        let built = build_book_structure(conn, book_key)?;
+        book_structure_cache().lock().unwrap().insert(cache_key, built.clone());
+        return Ok(built);
+    }
+    build_book_structure(conn, book_key)
+}
+
+pub fn get_book_toc(conn: &rusqlite::Connection, book_key: &str) -> rusqlite::Result<Vec<TocChapter>> {
+    Ok(get_or_build_book_structure(conn, book_key)?.toc)
 }
 
 // ---------------------------------------------------------------------------
@@ -607,50 +669,8 @@ fn resolve_chapter_record_keys(
     book_key: &str,
     chapter_key: &str,
 ) -> rusqlite::Result<Vec<String>> {
-    let records = fetch_book_records(conn, book_key)?;
-
-    let mut chapter_headers: HashMap<String, ()> = HashMap::new();
-    for r in &records {
-        if r.record_type == "Chapter" {
-            chapter_headers.insert(r.record_key.clone(), ());
-        }
-    }
-    let is_explicit_header = chapter_headers.contains_key(chapter_key);
-
-    let mut keys = Vec::new();
-    for r in &records {
-        if r.record_type == "Chapter" {
-            continue;
-        }
-        if is_explicit_header {
-            if r.parent_key.as_deref() == Some(chapter_key) {
-                keys.push(r.record_key.clone());
-            }
-            continue;
-        }
-        if let Some(parent) = r.parent_key.as_deref() {
-            if chapter_headers.contains_key(parent) {
-                continue; // belongs to a different, explicitly-headed chapter
-            }
-        }
-        // Must mirror `group_into_chapters`'s own grouping exactly — a
-        // record whose group_key came from `book_specific_group_override`
-        // there (ISO/NOI/MM) will never match the generic
-        // `{book_key}::{chapter_path}` computation below.
-        if let Some((key, _label)) = book_specific_group_override(book_key, &r.record_key) {
-            if key == chapter_key {
-                keys.push(r.record_key.clone());
-            }
-            continue;
-        }
-        let suffix = strip_book_prefix(book_key, &r.record_key);
-        let (chapter_path, _verse) = parse_chapter_and_verse(suffix);
-        if format!("{book_key}::{chapter_path}") == chapter_key {
-            keys.push(r.record_key.clone());
-        }
-    }
-
-    Ok(keys)
+    let structure = get_or_build_book_structure(conn, book_key)?;
+    Ok(structure.chapter_keys.get(chapter_key).cloned().unwrap_or_default())
 }
 
 pub fn get_chapter_verses(
@@ -1208,6 +1228,166 @@ pub fn search_corpus(
             Err(format!("search query failed: {e}"))
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CitationBookCount {
+    pub book_key: String,
+    pub book_title: String,
+    pub abbreviation: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReverseCitationMatch {
+    pub source_record_key: String,
+    pub source_book_key: String,
+    pub source_book_title: String,
+    pub source_reference: Option<String>,
+    pub source_title: Option<String>,
+    pub field: String,
+    pub raw_citation: String,
+    pub snippet: String,
+    pub mention_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VerseCitationsResult {
+    pub target_record_key: String,
+    pub total_records: i64,
+    pub total_mentions: i64,
+    pub by_book: Vec<CitationBookCount>,
+    pub matches: Vec<ReverseCitationMatch>,
+}
+
+fn has_verse_citations_table(conn: &rusqlite::Connection) -> rusqlite::Result<bool> {
+    let count: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'VerseCitations'",
+        [],
+        |row| row.get(0),
+    )?;
+    Ok(count > 0)
+}
+
+/// Returns every record across the corpus that quotes or cites `record_key`,
+/// ordered canonically and grouped by book for fast filter chips.
+pub fn get_verse_citations(
+    conn: &rusqlite::Connection,
+    record_key: &str,
+) -> rusqlite::Result<VerseCitationsResult> {
+    if !has_verse_citations_table(conn)? {
+        return Ok(VerseCitationsResult {
+            target_record_key: record_key.to_string(),
+            total_records: 0,
+            total_mentions: 0,
+            by_book: Vec::new(),
+            matches: Vec::new(),
+        });
+    }
+
+    let mut stmt = conn.prepare(
+        "SELECT c.SourceRecordKey, c.SourceBookKey, COALESCE(b.Title, c.SourceBookKey), \
+                COALESCE(b.Abbreviation, c.SourceBookKey), c.SourceReference, c.SourceTitle, \
+                c.Field, c.RawCitation, c.Snippet, c.MentionCount, c.SourceCanonicalOrder \
+         FROM VerseCitations c \
+         LEFT JOIN Books b ON b.BookKey = c.SourceBookKey \
+         WHERE c.TargetRecordKey = ?1 \
+         ORDER BY c.SourceCanonicalOrder ASC, c.SourceSequence ASC",
+    )?;
+
+    struct RowData {
+        m: ReverseCitationMatch,
+        abbr: String,
+        order: i64,
+    }
+
+    let rows = stmt.query_map([record_key], |row| {
+        Ok(RowData {
+            m: ReverseCitationMatch {
+                source_record_key: row.get(0)?,
+                source_book_key: row.get(1)?,
+                source_book_title: row.get(2)?,
+                source_reference: row.get(4)?,
+                source_title: row.get(5)?,
+                field: row.get(6)?,
+                raw_citation: row.get(7)?,
+                snippet: row.get(8)?,
+                mention_count: row.get(9)?,
+            },
+            abbr: row.get(3)?,
+            order: row.get(10)?,
+        })
+    })?;
+
+    let mut matches = Vec::new();
+    let mut book_counts: HashMap<String, (String, String, i64, i64)> = HashMap::new();
+    let mut total_mentions: i64 = 0;
+
+    for row in rows {
+        let item = row?;
+        total_mentions += item.m.mention_count;
+        let entry = book_counts.entry(item.m.source_book_key.clone()).or_insert_with(|| {
+            (item.m.source_book_title.clone(), item.abbr.clone(), 0, item.order)
+        });
+        entry.2 += 1;
+        matches.push(item.m);
+    }
+
+    let mut by_book_with_order: Vec<(i64, CitationBookCount)> = book_counts
+        .into_iter()
+        .map(|(book_key, (book_title, abbreviation, count, order))| {
+            (order, CitationBookCount { book_key, book_title, abbreviation, count })
+        })
+        .collect();
+    by_book_with_order.sort_by(|a, b| b.1.count.cmp(&a.1.count).then_with(|| a.0.cmp(&b.0)));
+
+    let by_book = by_book_with_order.into_iter().map(|(_, b)| b).collect();
+    let total_records = matches.len() as i64;
+
+    Ok(VerseCitationsResult {
+        target_record_key: record_key.to_string(),
+        total_records,
+        total_mentions,
+        by_book,
+        matches,
+    })
+}
+
+/// Batch-fetches quoting-record counts for all verses in a chapter so the
+/// reader can surface subtle "Quoted in N" badges with one SQLite round-trip.
+pub fn get_citation_counts(
+    conn: &rusqlite::Connection,
+    record_keys: &[String],
+) -> rusqlite::Result<HashMap<String, i64>> {
+    let mut counts = HashMap::new();
+    if record_keys.is_empty() || !has_verse_citations_table(conn)? {
+        return Ok(counts);
+    }
+
+    for chunk in record_keys.chunks(400) {
+        let placeholders: String = (1..=chunk.len())
+            .map(|i| format!("?{i}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT TargetRecordKey, COUNT(*) FROM VerseCitations \
+             WHERE TargetRecordKey IN ({placeholders}) GROUP BY TargetRecordKey"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let params: Vec<&dyn rusqlite::ToSql> = chunk.iter().map(|k| k as &dyn rusqlite::ToSql).collect();
+        let rows = stmt.query_map(params.as_slice(), |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })?;
+        for row in rows {
+            let (k, cnt) = row?;
+            counts.insert(k, cnt);
+        }
+    }
+
+    Ok(counts)
 }
 
 #[cfg(test)]

@@ -25,6 +25,10 @@ fn seed_db() -> Connection {
         ("SB-1.4-6", "SB", 2, "SB 1.4.6"),
         ("SB-1.4-7", "SB", 3, "SB 1.4.7"),
         ("NOI-VERSE-4", "NOI", 1, "NoI: verse 4"),
+        ("BG-2-42-43", "BG", 4, "Bg 2.42–43"),
+        ("DI-1-1", "DI", 1, "Cc Adi 1.1"),
+        ("MADHYA-20-108", "MADHYA", 1, "Cc Madhya 20.108"),
+        ("ANTYA-4-1", "ANTYA", 1, "Cc Antya 4.1"),
     ];
     for (record_key, book_key, sequence, reference) in rows {
         conn.execute(
@@ -117,4 +121,57 @@ fn cc_shorthand_suggests_three_lilas() {
     assert!(suggestions.iter().any(|s| s.sub_text == "ADI"));
     assert!(suggestions.iter().any(|s| s.sub_text == "MADHYA"));
     assert!(suggestions.iter().any(|s| s.sub_text == "ANTYA"));
+}
+
+#[test]
+fn resolves_colons_slashes_and_filler_words() {
+    let conn = seed_db();
+    assert_eq!(
+        resolve_exact(&conn, "@bg 2:20").unwrap().expect("colon bg").record_key,
+        "BG-2-20"
+    );
+    assert_eq!(
+        resolve_exact(&conn, "@sb 1:4:6").unwrap().expect("colon sb").record_key,
+        "SB-1.4-6"
+    );
+    assert_eq!(
+        resolve_exact(&conn, "@bg 2/20").unwrap().expect("slash bg").record_key,
+        "BG-2-20"
+    );
+    assert_eq!(
+        resolve_exact(&conn, "@bg ch 2 verse 20").unwrap().expect("filler words bg").record_key,
+        "BG-2-20"
+    );
+    assert_eq!(
+        resolve_exact(&conn, "@bg chapter 2 text 20").unwrap().expect("chapter/text bg").record_key,
+        "BG-2-20"
+    );
+}
+
+#[test]
+fn resolves_combined_verse_ranges() {
+    let conn = seed_db();
+    assert_eq!(
+        resolve_exact(&conn, "@bg 2.42").unwrap().expect("range start").record_key,
+        "BG-2-42-43"
+    );
+    assert_eq!(
+        resolve_exact(&conn, "@bg 2.43").unwrap().expect("range end").record_key,
+        "BG-2-42-43"
+    );
+}
+
+#[test]
+fn resolves_bare_cc_chapter_and_verse() {
+    let conn = seed_db();
+    let madhya = resolve_exact(&conn, "@cc 20.108").unwrap().expect("bare cc madhya");
+    assert_eq!(madhya.record_key, "MADHYA-20-108");
+    assert_eq!(madhya.book_key, "MADHYA");
+
+    let adi = resolve_exact(&conn, "@cc 1.1").unwrap().expect("bare cc adi");
+    assert_eq!(adi.record_key, "DI-1-1");
+    assert_eq!(adi.book_key, "DI");
+
+    let suggestions = get_suggestions(&conn, "@cc 20.", 20).unwrap();
+    assert!(suggestions.iter().any(|s| s.record_key.as_deref() == Some("MADHYA-20-108")));
 }

@@ -3,7 +3,11 @@ import { createPortal } from 'react-dom'
 import { Search, X, Zap } from 'lucide-react'
 
 import { searchCorpus } from '../../services/api'
-import { resolveDirectReference } from '../../services/directReference'
+import {
+  getDirectReferenceSuggestions,
+  resolveDirectReference,
+  type ReferenceSuggestion,
+} from '../../services/directReference'
 import { useOpenReaderForVerse } from '../tabs/useOpenReaderForVerse'
 import { useDirectReferenceAutocomplete } from './useDirectReferenceAutocomplete'
 import { useNavigationStore } from '../../stores/useNavigationStore'
@@ -60,7 +64,14 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
   const openSearchTab = useTabStore((s) => s.openSearchTab)
 
   const [query, setQuery] = useState('')
-  const { active: refMode, suggestions: refSuggestions } = useDirectReferenceAutocomplete(query)
+  const {
+    active: refMode,
+    suggestions: refSuggestions,
+    loading: refLoading,
+    selectedIndex: refSelectedIndex,
+    setSelectedIndex: setRefSelectedIndex,
+  } = useDirectReferenceAutocomplete(query)
+  const [refNotFound, setRefNotFound] = useState(false)
   const [scope, setScope] = useState<Scope>('all')
   const [hits, setHits] = useState<SearchHit[]>([])
   const [total, setTotal] = useState(0)
@@ -118,16 +129,44 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
     })
   }
 
-  const openReference = async (overrideQuery?: string) => {
-    const hit = await resolveDirectReference(overrideQuery ?? query)
-    if (!hit) return
-    const target = deriveNavigationTarget(hit.recordKey)
-    if (!target) return
-    const ok = await openReaderForVerse(target.bookKey, target.chapterKey, hit.recordKey, {
-      newTab: true,
-      titleSuffix: hit.reference ?? hit.recordKey,
-    })
-    if (ok) onClose()
+  const activateRefSuggestion = (s: ReferenceSuggestion) => {
+    if (s.recordKey) {
+      const target = deriveNavigationTarget(s.recordKey)
+      if (target) {
+        void openReaderForVerse(target.bookKey, target.chapterKey, s.recordKey, {
+          newTab: true,
+          titleSuffix: s.displayText,
+        }).then((ok) => {
+          if (ok) onClose()
+        })
+      }
+    } else {
+      setQuery(s.queryToComplete)
+      setRefNotFound(false)
+      requestAnimationFrame(() => inputRef.current?.focus())
+    }
+  }
+
+  const openReference = async () => {
+    const hit = await resolveDirectReference(query)
+    if (hit) {
+      const target = deriveNavigationTarget(hit.recordKey)
+      if (target) {
+        const ok = await openReaderForVerse(target.bookKey, target.chapterKey, hit.recordKey, {
+          newTab: true,
+          titleSuffix: hit.reference ?? hit.recordKey,
+        })
+        if (ok) onClose()
+      }
+      return
+    }
+    const list = refLoading ? await getDirectReferenceSuggestions(query, 20).catch(() => []) : refSuggestions
+    const chosen = list[Math.min(refSelectedIndex, Math.max(0, list.length - 1))]
+    if (chosen) {
+      activateRefSuggestion(chosen)
+    } else {
+      setRefNotFound(true)
+    }
   }
 
   const openFullSearchTab = () => {
@@ -143,7 +182,13 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
       e.preventDefault()
       openFullSearchTab()
     } else if (refMode) {
-      if (e.key === 'Enter') {
+      if (e.key === 'ArrowDown' && refSuggestions.length > 0) {
+        e.preventDefault()
+        setRefSelectedIndex((i) => Math.min(refSuggestions.length - 1, i + 1))
+      } else if (e.key === 'ArrowUp' && refSuggestions.length > 0) {
+        e.preventDefault()
+        setRefSelectedIndex((i) => Math.max(0, i - 1))
+      } else if (e.key === 'Enter') {
         e.preventDefault()
         void openReference()
       }
@@ -178,7 +223,10 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setRefNotFound(false)
+            }}
             placeholder='Search the corpus… try "supreme lord", kṛṣṇa, or @BG 2.20'
             className="flex-1 bg-transparent text-neutral-100 placeholder:text-neutral-600 focus:outline-none text-sm"
           />
@@ -226,29 +274,21 @@ export function SearchModal({ onClose }: { onClose: () => void }) {
               <button
                 key={i}
                 type="button"
-                onClick={() => {
-                  if (s.recordKey) {
-                    const target = deriveNavigationTarget(s.recordKey)
-                    if (target) {
-                      void openReaderForVerse(target.bookKey, target.chapterKey, s.recordKey, {
-                        newTab: true,
-                        titleSuffix: s.displayText,
-                      }).then((ok) => {
-                        if (ok) onClose()
-                      })
-                    }
-                  } else {
-                    setQuery(s.queryToComplete)
-                  }
-                }}
-                className="w-full text-left px-4 py-2.5 border-b border-neutral-900 last:border-b-0 hover:bg-neutral-900"
+                onClick={() => activateRefSuggestion(s)}
+                className={`w-full text-left px-4 py-2.5 border-b border-neutral-900 last:border-b-0 transition-colors ${
+                  i === refSelectedIndex ? 'bg-neutral-900 border-l-2 border-l-amber-500' : 'hover:bg-neutral-900/70'
+                }`}
               >
-                <div className="text-sm text-neutral-200">{s.displayText}</div>
+                <div className={`text-sm ${i === refSelectedIndex ? 'text-amber-300 font-medium' : 'text-neutral-200'}`}>
+                  {s.displayText}
+                </div>
                 <div className="text-xs text-neutral-500">{s.subText}</div>
               </button>
             ))}
-            {refSuggestions.length === 0 && (
-              <p className="px-4 py-6 text-sm text-neutral-600 text-center">No matching work or verse.</p>
+            {refSuggestions.length === 0 && !refLoading && (
+              <p className="px-4 py-6 text-sm text-neutral-600 text-center">
+                {refNotFound ? 'No matching verse found for that reference.' : 'No matching work or verse.'}
+              </p>
             )}
           </div>
         )}

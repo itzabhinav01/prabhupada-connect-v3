@@ -22,25 +22,25 @@ pub struct WorkDef {
 /// The corpus's 48 canonical works and their "@" aliases, ported verbatim
 /// from v2's `Works` registry.
 pub static WORKS: &[WorkDef] = &[
-    WorkDef { book_key: "BG", display_title: "Bhagavad-gītā As It Is", aliases: &["BG", "BHAGAVADGITA", "GITA"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
-    WorkDef { book_key: "SB", display_title: "Śrīmad-Bhāgavatam", aliases: &["SB", "BHAGAVATAM", "SRIMADBHAGAVATAM"], numeric_levels: 3, level_names: &["Canto", "Chapter", "Verse"] },
-    WorkDef { book_key: "DI", display_title: "Śrī Caitanya-caritāmṛta — Ādi-līlā", aliases: &["ADI", "CCADI", "ADILILA"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
-    WorkDef { book_key: "MADHYA", display_title: "Śrī Caitanya-caritāmṛta — Madhya-līlā", aliases: &["MADHYA", "CCMADHYA", "MADHYALILA"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
-    WorkDef { book_key: "ANTYA", display_title: "Śrī Caitanya-caritāmṛta — Antya-līlā", aliases: &["ANTYA", "CCANTYA", "ANTYALILA"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
-    WorkDef { book_key: "ISO", display_title: "Śrī Īśopaniṣad", aliases: &["ISO", "ISOPANISAD"], numeric_levels: 1, level_names: &["Mantra"] },
-    WorkDef { book_key: "NOI", display_title: "The Nectar of Instruction", aliases: &["NOI", "NECTAROFINSTRUCTION"], numeric_levels: 1, level_names: &["Verse"] },
-    WorkDef { book_key: "BS", display_title: "Śrī Brahma-saṁhitā", aliases: &["BS", "BRAHMASAMHITA"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
-    WorkDef { book_key: "TLK", display_title: "Teachings of Lord Kapila", aliases: &["TLK"], numeric_levels: 1, level_names: &["Verse"] },
-    WorkDef { book_key: "MM", display_title: "Mukunda-mālā-stotra", aliases: &["MM"], numeric_levels: 1, level_names: &["Verse"] },
-    WorkDef { book_key: "NBS", display_title: "Nārada-bhakti-sūtra", aliases: &["NBS"], numeric_levels: 1, level_names: &["Sūtra"] },
-    WorkDef { book_key: "SSR", display_title: "The Science of Self-Realization", aliases: &["SSR"], numeric_levels: 1, level_names: &["Chapter"] },
-    WorkDef { book_key: "EJ", display_title: "Easy Journey to Other Planets", aliases: &["EJ"], numeric_levels: 1, level_names: &["Chapter"] },
-    WorkDef { book_key: "SPS", display_title: "Śrīla Prabhupāda Ślokas", aliases: &["SPS", "SLOKAS", "SHLOKAS", "PRABHUPADASLOKAS"], numeric_levels: 2, level_names: &["Section", "Verse"] },
-    WorkDef { book_key: "NOD", display_title: "The Nectar of Devotion", aliases: &["NOD", "NECTAROFDEVOTION"], numeric_levels: 1, level_names: &["Chapter"] },
+    WorkDef { book_key: "BG", display_title: "Bhagavad-gītā As It Is", aliases: &["BG", "BHAGAVADGITA", "GITA", "BGASITIS", "BHAGAVADGITAASITIS"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
+    WorkDef { book_key: "SB", display_title: "Śrīmad-Bhāgavatam", aliases: &["SB", "BHAGAVATAM", "SRIMADBHAGAVATAM", "SRIMAD"], numeric_levels: 3, level_names: &["Canto", "Chapter", "Verse"] },
+    WorkDef { book_key: "DI", display_title: "Śrī Caitanya-caritāmṛta — Ādi-līlā", aliases: &["ADI", "CCADI", "ADILILA", "CCADILILA", "DI"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
+    WorkDef { book_key: "MADHYA", display_title: "Śrī Caitanya-caritāmṛta — Madhya-līlā", aliases: &["MADHYA", "CCMADHYA", "MADHYALILA", "CCMADHYALILA"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
+    WorkDef { book_key: "ANTYA", display_title: "Śrī Caitanya-caritāmṛta — Antya-līlā", aliases: &["ANTYA", "CCANTYA", "ANTYALILA", "CCANTYALILA"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
+    WorkDef { book_key: "ISO", display_title: "Śrī Īśopaniṣad", aliases: &["ISO", "ISOPANISAD", "SRIISOPANISAD"], numeric_levels: 1, level_names: &["Mantra"] },
+    WorkDef { book_key: "NOI", display_title: "The Nectar of Instruction", aliases: &["NOI", "NECTAROFINSTRUCTION", "UPADESAMRTA"], numeric_levels: 1, level_names: &["Verse"] },
+    WorkDef { book_key: "BS", display_title: "Śrī Brahma-saṁhitā", aliases: &["BS", "BRAHMASAMHITA", "BRAHMA"], numeric_levels: 2, level_names: &["Chapter", "Verse"] },
+    WorkDef { book_key: "TLK", display_title: "Teachings of Lord Kapila", aliases: &["TLK", "KAPILA", "TEACHINGSOFLORDKAPILA"], numeric_levels: 1, level_names: &["Verse"] },
+    WorkDef { book_key: "MM", display_title: "Mukunda-mālā-stotra", aliases: &["MM", "MUKUNDA", "MUKUNDAMALA", "MUKUNDAMALASTOTRA"], numeric_levels: 1, level_names: &["Verse"] },
+    WorkDef { book_key: "NBS", display_title: "Nārada-bhakti-sūtra", aliases: &["NBS", "NARADA", "NARADABHAKTISUTRA"], numeric_levels: 1, level_names: &["Sūtra"] },
+    WorkDef { book_key: "SSR", display_title: "The Science of Self-Realization", aliases: &["SSR", "SCIENCEOFSELFREALIZATION"], numeric_levels: 1, level_names: &["Chapter"] },
+    WorkDef { book_key: "EJ", display_title: "Easy Journey to Other Planets", aliases: &["EJ", "EASYJOURNEY"], numeric_levels: 1, level_names: &["Chapter"] },
+    WorkDef { book_key: "SPS", display_title: "Śrīla Prabhupāda Ślokas", aliases: &["SPS", "SLOKAS", "SHLOKAS", "PRABHUPADASLOKAS", "SLOKA"], numeric_levels: 2, level_names: &["Section", "Verse"] },
+    WorkDef { book_key: "NOD", display_title: "The Nectar of Devotion", aliases: &["NOD", "NECTAROFDEVOTION", "BRS", "BHAKTIRASAMRTASINDHU"], numeric_levels: 1, level_names: &["Chapter"] },
     WorkDef { book_key: "TLC", display_title: "Teachings of Lord Caitanya", aliases: &["TLC", "TEACHINGSOFLORDCAITANYA"], numeric_levels: 1, level_names: &["Chapter"] },
-    WorkDef { book_key: "KB", display_title: "Kṛṣṇa, the Supreme Personality of Godhead", aliases: &["KB", "KRSNA", "KRISHNA", "KRSNABOOK"], numeric_levels: 1, level_names: &["Chapter"] },
-    WorkDef { book_key: "TQK", display_title: "Teachings of Queen Kuntī", aliases: &["TQK", "QUEENKUNTI", "TEACHINGSOFQUEENKUNTI"], numeric_levels: 1, level_names: &["Chapter"] },
-    WorkDef { book_key: "BB", display_title: "Bṛhad-bhāgavatāmṛta", aliases: &["BB", "BRHADBHAGAVATAMRTA"], numeric_levels: 1, level_names: &["Chapter"] },
+    WorkDef { book_key: "KB", display_title: "Kṛṣṇa, the Supreme Personality of Godhead", aliases: &["KB", "KRSNA", "KRISHNA", "KRSNABOOK", "KRISHNABOOK"], numeric_levels: 1, level_names: &["Chapter"] },
+    WorkDef { book_key: "TQK", display_title: "Teachings of Queen Kuntī", aliases: &["TQK", "KUNTI", "QUEENKUNTI", "TEACHINGSOFQUEENKUNTI"], numeric_levels: 1, level_names: &["Chapter"] },
+    WorkDef { book_key: "BB", display_title: "Bṛhad-bhāgavatāmṛta", aliases: &["BB", "BRHADBHAGAVATAMRTA", "BRHAD"], numeric_levels: 3, level_names: &["Part", "Chapter", "Verse"] },
     WorkDef { book_key: "DS", display_title: "Dialectical Spiritualism", aliases: &["DS", "DIALECTICALSPIRITUALISM"], numeric_levels: 1, level_names: &["Chapter"] },
     WorkDef { book_key: "BBD", display_title: "Beyond Birth and Death", aliases: &["BBD", "BEYONDBIRTHANDDEATH"], numeric_levels: 1, level_names: &["Chapter"] },
     WorkDef { book_key: "POY", display_title: "The Perfection of Yoga", aliases: &["POY", "PERFECTIONOFYOGA"], numeric_levels: 1, level_names: &["Chapter"] },
@@ -68,7 +68,7 @@ pub static WORKS: &[WorkDef] = &[
     WorkDef { book_key: "GG", display_title: "Gītār Gāna", aliases: &["GG", "GITARGANA"], numeric_levels: 1, level_names: &["Chapter"] },
     WorkDef { book_key: "SPL", display_title: "Śrīla Prabhupāda-līlāmṛta", aliases: &["SPL", "LILAMRITA", "LILAMRTA", "PRABHUPADALILAMRITA"], numeric_levels: 1, level_names: &["Chapter"] },
     WorkDef { book_key: "BTG", display_title: "Back to Godhead (1944–1960)", aliases: &["BTG", "BACKTOGODHEAD"], numeric_levels: 1, level_names: &["Article"] },
-    WorkDef { book_key: "SVA", display_title: "Songs of the Vaiṣṇava Ācāryas", aliases: &["SVA", "SONGS", "VAISHNAVASONGS", "SONGSOFVAISHNAVAACARYAS"], numeric_levels: 2, level_names: &["Section", "Song"] },
+    WorkDef { book_key: "SVA", display_title: "Songs of the Vaiṣṇava Ācāryas", aliases: &["SVA", "SONGS", "VAISHNAVASONGS", "VAISNAVASONGS", "SONGSOFVAISHNAVAACARYAS"], numeric_levels: 2, level_names: &["Section", "Song"] },
     WorkDef { book_key: "TMG", display_title: "Temple Mantra Guide", aliases: &["TMG", "TEMPLEMANTRAS", "MANTRAGUIDE", "TEMPLEMANTRAGUIDE"], numeric_levels: 1, level_names: &["Mantra"] },
 ];
 
@@ -117,11 +117,6 @@ fn strip_diacritics(s: &str) -> String {
         .collect()
 }
 
-fn parse_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^([A-Za-z\-]+(?:\s+[A-Za-z\-]+)*)\s*([\d][\d.\s]*)?$").unwrap())
-}
-
 fn letters_only_upper(s: &str) -> String {
     s.chars().filter(|c| c.is_ascii_alphabetic()).collect::<String>().to_ascii_uppercase()
 }
@@ -134,8 +129,9 @@ pub fn is_reference_query(raw: &str) -> bool {
 
 /// Parses the text after `@` into (matched work, the raw work-name text
 /// typed so far, numeric parts typed so far). Tolerant of case, optional
-/// spaces, and missing separators — `"@bg 1.1"`, `"@BG1.1"`, `"@Bg 1.1"` all
-/// parse identically.
+/// spaces, colons/dots/slashes, filler words ("ch", "verse", "mantra"),
+/// and range suffixes — `"@bg 2.13"`, `"@bg 2:13"`, `"@BG2.13"`,
+/// `"@bg ch 2 verse 13"`, `"@sb 1:2:6"` all parse cleanly.
 fn parse(raw: &str) -> (Option<&'static WorkDef>, String, Vec<i64>) {
     let mut text = raw.trim_start();
     if let Some(rest) = text.strip_prefix('@') {
@@ -147,31 +143,56 @@ fn parse(raw: &str) -> (Option<&'static WorkDef>, String, Vec<i64>) {
     }
 
     let clean = strip_diacritics(text);
-    let Some(caps) = parse_re().captures(&clean) else {
-        return (None, text.to_string(), Vec::new());
-    };
+    let split_idx = clean.find(|c: char| c.is_ascii_digit()).unwrap_or(clean.len());
+    let raw_work_part = clean[..split_idx].trim();
+    let numeric_part = &clean[split_idx..];
 
-    let work_text = caps.get(1).map(|m| m.as_str()).unwrap_or("").to_string();
-    let numeric_text = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+    // Strip optional structural filler words before numbers when a work token precedes them.
+    let mut work_tokens: Vec<&str> = raw_work_part
+        .split(|c: char| c.is_whitespace() || c == ',' || c == '.')
+        .filter(|s| !s.is_empty())
+        .collect();
+    while work_tokens.len() > 1 {
+        let last = work_tokens.last().unwrap().to_ascii_lowercase();
+        if matches!(
+            last.as_str(),
+            "ch" | "chap" | "chapter" | "canto" | "text" | "verse" | "mantra" | "sutra" | "song" | "part" | "sec" | "section" | "no"
+        ) {
+            work_tokens.pop();
+        } else {
+            break;
+        }
+    }
+    let work_text = work_tokens.join(" ");
 
     let mut work = alias_lookup().get(&letters_only_upper(&work_text)).copied();
 
-    // If the full concatenation didn't match (e.g. "CC Adi" typed but only
-    // "ADI" is registered), retry with just the last word — lets "@CC Adi
-    // 1.1" and "@Adi 1.1" resolve identically.
-    if work.is_none() {
-        if let Some(last_word) = work_text.trim().split(' ').last() {
-            if !last_word.is_empty() {
-                work = alias_lookup().get(&letters_only_upper(last_word)).copied();
-            }
+    // If the full concatenation didn't match (e.g. "CC Adi" typed, or "CC Adi ch"),
+    // retry with the last token or adjacent two-token pair.
+    if work.is_none() && !work_tokens.is_empty() {
+        if let Some(last_word) = work_tokens.last() {
+            work = alias_lookup().get(&letters_only_upper(last_word)).copied();
+        }
+        if work.is_none() && work_tokens.len() >= 2 {
+            let pair = format!("{}{}", work_tokens[work_tokens.len() - 2], work_tokens[work_tokens.len() - 1]);
+            work = alias_lookup().get(&letters_only_upper(&pair)).copied();
         }
     }
 
-    let parts: Vec<i64> = numeric_text
-        .split(|c: char| c == '.' || c == ' ')
-        .filter(|p| !p.is_empty())
-        .filter_map(|p| p.parse::<i64>().ok())
-        .collect();
+    let mut parts: Vec<i64> = Vec::new();
+    for seg in numeric_part.split(|c: char| matches!(c, '.' | ':' | '/' | ',' | ';') || c.is_whitespace()) {
+        let s = seg.trim();
+        if s.is_empty() {
+            continue;
+        }
+        // Handle verse ranges like "42-43" or "42–43" by taking the start number so
+        // `@bg 2.42-43` still has the expected numeric_levels count.
+        let head = s.split(|c: char| c == '-' || c == '–').next().unwrap_or(s);
+        let digits: String = head.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if let Ok(v) = digits.parse::<i64>() {
+            parts.push(v);
+        }
+    }
 
     (work, work_text, parts)
 }
@@ -188,24 +209,26 @@ fn numeric_pattern(levels: usize) -> &'static Regex {
     static TWO: OnceLock<Regex> = OnceLock::new();
     static ONE: OnceLock<Regex> = OnceLock::new();
     match levels {
-        3 => THREE.get_or_init(|| Regex::new(r"(\d+)\.(\d+)\.(\d+)").unwrap()),
-        2 => TWO.get_or_init(|| Regex::new(r"(\d+)\.(\d+)").unwrap()),
-        _ => ONE.get_or_init(|| Regex::new(r"(\d+)").unwrap()),
+        3 => THREE.get_or_init(|| Regex::new(r"(\d+)\.(\d+)\.(\d+)(?:[-–](\d+))?").unwrap()),
+        2 => TWO.get_or_init(|| Regex::new(r"(\d+)\.(\d+)(?:[-–](\d+))?").unwrap()),
+        _ => ONE.get_or_init(|| Regex::new(r"(\d+)(?:[-–](\d+))?").unwrap()),
     }
 }
 
 /// Lazily-built, process-lifetime cache of each work's (numeric parts,
-/// RecordKey, Reference) index — mirrors v2's `EnsureIndexAsync`, but reads
-/// straight from SQLite per book instead of an injected repository, and
-/// builds a book's entry on first use rather than all 48 up front.
-fn index_cache() -> &'static Mutex<HashMap<&'static str, Vec<IndexEntry>>> {
-    static CACHE: OnceLock<Mutex<HashMap<&'static str, Vec<IndexEntry>>>> = OnceLock::new();
+/// RecordKey, Reference) index — keyed by `(db_path, book_key)` for file-backed
+/// databases so isolated `:memory:` unit tests never collide.
+fn index_cache() -> &'static Mutex<HashMap<(String, &'static str), Vec<IndexEntry>>> {
+    static CACHE: OnceLock<Mutex<HashMap<(String, &'static str), Vec<IndexEntry>>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 fn get_index(conn: &rusqlite::Connection, work: &'static WorkDef) -> rusqlite::Result<Vec<IndexEntry>> {
-    if let Some(entries) = index_cache().lock().unwrap().get(work.book_key) {
-        return Ok(entries.clone());
+    let db_path = conn.path().filter(|p| !p.is_empty()).map(str::to_owned);
+    if let Some(ref p) = db_path {
+        if let Some(entries) = index_cache().lock().unwrap().get(&(p.clone(), work.book_key)) {
+            return Ok(entries.clone());
+        }
     }
 
     let pattern = numeric_pattern(work.numeric_levels);
@@ -232,13 +255,35 @@ fn get_index(conn: &rusqlite::Connection, work: &'static WorkDef) -> rusqlite::R
                 }
             }
             if ok {
-                entries.push(IndexEntry { parts, record_key, reference });
+                let range_end = caps.get(work.numeric_levels + 1).and_then(|m| m.as_str().parse::<i64>().ok());
+                entries.push(IndexEntry {
+                    parts: parts.clone(),
+                    record_key: record_key.clone(),
+                    reference: reference.clone(),
+                });
+                if let (Some(&start_v), Some(end_v)) = (parts.last(), range_end) {
+                    if end_v > start_v && (end_v - start_v) <= 25 {
+                        for v in (start_v + 1)..=end_v {
+                            let mut expanded = parts.clone();
+                            if let Some(last) = expanded.last_mut() {
+                                *last = v;
+                            }
+                            entries.push(IndexEntry {
+                                parts: expanded,
+                                record_key: record_key.clone(),
+                                reference: reference.clone(),
+                            });
+                        }
+                    }
+                }
             }
         }
     }
     entries.sort_by(|a, b| a.parts.cmp(&b.parts));
 
-    index_cache().lock().unwrap().insert(work.book_key, entries.clone());
+    if let Some(p) = db_path {
+        index_cache().lock().unwrap().insert((p, work.book_key), entries.clone());
+    }
     Ok(entries)
 }
 
@@ -250,21 +295,50 @@ pub struct DirectRefResult {
     pub reference: String,
 }
 
+fn find_work_def(book_key: &str) -> Option<&'static WorkDef> {
+    WORKS.iter().find(|w| w.book_key == book_key)
+}
+
 /// Resolves a fully-specified reference (one numeric part per
 /// `numeric_levels` the work declares) to an exact RecordKey, or `None` if
 /// no such verse exists in this corpus edition.
 pub fn resolve_exact(conn: &rusqlite::Connection, raw: &str) -> rusqlite::Result<Option<DirectRefResult>> {
-    let (work, _work_text, parts) = parse(raw);
-    let Some(work) = work else { return Ok(None) };
-    if parts.len() != work.numeric_levels {
-        return Ok(None);
+    let (work, work_text, parts) = parse(raw);
+    if let Some(work) = work {
+        if parts.len() != work.numeric_levels {
+            return Ok(None);
+        }
+        let entries = get_index(conn, work)?;
+        return Ok(entries.into_iter().find(|e| e.parts == parts).map(|e| DirectRefResult {
+            record_key: e.record_key,
+            book_key: work.book_key.to_string(),
+            reference: e.reference,
+        }));
     }
-    let entries = get_index(conn, work)?;
-    Ok(entries.into_iter().find(|e| e.parts == parts).map(|e| DirectRefResult {
-        record_key: e.record_key,
-        book_key: work.book_key.to_string(),
-        reference: e.reference,
-    }))
+
+    // Smart bare `@cc <ch>.<v>` resolution when unambiguous across the three līlās.
+    let filter = letters_only_upper(&work_text);
+    if (filter == "CC" || filter == "CAITANYACARITAMRTA") && parts.len() == 2 {
+        let mut found: Vec<DirectRefResult> = Vec::new();
+        for lila_key in ["DI", "MADHYA", "ANTYA"] {
+            let Some(lila) = find_work_def(lila_key) else {
+                continue;
+            };
+            let entries = get_index(conn, lila)?;
+            if let Some(e) = entries.into_iter().find(|e| e.parts == parts) {
+                found.push(DirectRefResult {
+                    record_key: e.record_key,
+                    book_key: lila.book_key.to_string(),
+                    reference: e.reference,
+                });
+            }
+        }
+        if found.len() == 1 {
+            return Ok(found.into_iter().next());
+        }
+    }
+
+    Ok(None)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -289,6 +363,44 @@ pub fn get_suggestions(
         let filter = letters_only_upper(&work_text);
 
         if filter == "CC" || filter.starts_with("CAITANYA") {
+            if !parts.is_empty() {
+                let mut combined = Vec::new();
+                for lila_key in ["DI", "MADHYA", "ANTYA"] {
+                    let Some(lila) = find_work_def(lila_key) else {
+                        continue;
+                    };
+                    let entries = get_index(conn, lila)?;
+                    let mut seen_keys = HashSet::new();
+                    for e in entries {
+                        if parts.len() <= e.parts.len() && e.parts[..parts.len()] == parts[..] {
+                            if !seen_keys.insert(e.record_key.clone()) {
+                                continue;
+                            }
+                            combined.push(ReferenceSuggestion {
+                                display_text: e.reference.clone(),
+                                sub_text: lila.display_title.to_string(),
+                                record_key: Some(e.record_key.clone()),
+                                query_to_complete: format!(
+                                    "@{} {}",
+                                    lila.book_key,
+                                    e.parts.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(".")
+                                ),
+                                is_work: false,
+                            });
+                            if combined.len() >= max_results {
+                                break;
+                            }
+                        }
+                    }
+                    if combined.len() >= max_results {
+                        break;
+                    }
+                }
+                if !combined.is_empty() {
+                    return Ok(combined);
+                }
+            }
+
             return Ok(vec![
                 ReferenceSuggestion {
                     display_text: "Śrī Caitanya-caritāmṛta — Ādi-līlā".to_string(),
@@ -316,7 +428,7 @@ pub fn get_suggestions(
 
         let mut results = Vec::new();
         for w in WORKS {
-            let title_upper = w.display_title.to_ascii_uppercase();
+            let title_upper = strip_diacritics(w.display_title).to_ascii_uppercase();
             let matches = filter.is_empty()
                 || w.book_key.starts_with(&filter)
                 || title_upper.contains(&filter)
@@ -365,10 +477,13 @@ pub fn get_suggestions(
     let next_level_depth = parts.len() + 1;
 
     if next_level_depth >= work.numeric_levels {
-        return Ok(matches
-            .into_iter()
-            .take(max_results)
-            .map(|e| ReferenceSuggestion {
+        let mut seen_keys = HashSet::new();
+        let mut results = Vec::new();
+        for e in matches {
+            if !seen_keys.insert(e.record_key.clone()) {
+                continue;
+            }
+            results.push(ReferenceSuggestion {
                 display_text: e.reference.clone(),
                 sub_text: work.display_title.to_string(),
                 record_key: Some(e.record_key.clone()),
@@ -378,8 +493,12 @@ pub fn get_suggestions(
                     e.parts.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(".")
                 ),
                 is_work: false,
-            })
-            .collect());
+            });
+            if results.len() >= max_results {
+                break;
+            }
+        }
+        return Ok(results);
     }
 
     let mut seen = HashSet::new();

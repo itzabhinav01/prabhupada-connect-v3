@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { getBookFolders, getBookToc, getBooks, getChapterRecords, getVerseRecord, saveSetting, type BookFolder } from '../services/api'
 import type { Book, TocChapter, VerseRecord } from '../types/scripture'
 import { debounce } from '../utils/debounce'
+import { useStudyStore } from './useStudyStore'
 
 export type ReadingMode = 'continuous' | 'focus'
 
@@ -54,6 +55,15 @@ interface NavigationState {
 }
 
 let navSeq = 0
+let inflightTarget: { bookKey: string; chapterKey?: string } | null = null
+
+/** True while `selectBook` or `selectChapter` is already fetching this target,
+ * allowing `useReaderTabSync` to avoid firing a duplicate IPC load. */
+export function isNavigatingTo(bookKey: string, chapterKey?: string): boolean {
+  if (!inflightTarget || inflightTarget.bookKey !== bookKey) return false
+  if (!chapterKey) return true
+  return inflightTarget.chapterKey === chapterKey
+}
 
 export const useNavigationStore = create<NavigationState>((set, get) => ({
   books: [],
@@ -99,6 +109,7 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
 
   selectBook: async (book: Book, initialChapterKey?: string) => {
     const seq = ++navSeq
+    inflightTarget = { bookKey: book.bookKey, chapterKey: initialChapterKey }
     set({
       selectedBook: book,
       toc: [],
@@ -118,11 +129,13 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
         const targetChapter = initialChapterKey
           ? toc.find((c) => c.chapterKey === initialChapterKey) ?? toc[0]
           : toc[0]
+        inflightTarget = { bookKey: book.bookKey, chapterKey: targetChapter.chapterKey }
         set({ selectedChapter: targetChapter })
 
         const records = await getChapterRecords(book.bookKey, targetChapter.chapterKey)
         if (seq !== navSeq) return
 
+        void useStudyStore.getState().loadChapterStudyData(records)
         const currentActive = get().activeVerseId
         set({
           chapterRecords: records,
@@ -146,6 +159,7 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
       }
     } finally {
       if (seq === navSeq) {
+        inflightTarget = null
         if (get().isLoadingToc) set({ isLoadingToc: false })
         if (get().isLoadingChapter) set({ isLoadingChapter: false })
       }
@@ -156,11 +170,13 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
     const { selectedBook } = get()
     if (!selectedBook) return
     const seq = ++navSeq
+    inflightTarget = { bookKey: selectedBook.bookKey, chapterKey: chapter.chapterKey }
     set({ selectedChapter: chapter, chapterRecords: [], isLoadingChapter: true, error: null })
     try {
       const records = await getChapterRecords(selectedBook.bookKey, chapter.chapterKey)
       if (seq !== navSeq) return
 
+      void useStudyStore.getState().loadChapterStudyData(records)
       const currentActive = get().activeVerseId
       set({
         chapterRecords: records,
@@ -176,8 +192,11 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
         set({ error: e instanceof Error ? e.message : String(e), isLoadingChapter: false })
       }
     } finally {
-      if (seq === navSeq && get().isLoadingChapter) {
-        set({ isLoadingChapter: false })
+      if (seq === navSeq) {
+        inflightTarget = null
+        if (get().isLoadingChapter) {
+          set({ isLoadingChapter: false })
+        }
       }
     }
   },
